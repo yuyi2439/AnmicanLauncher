@@ -21,17 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,12 +54,23 @@ import org.anmican.launcher.ui.PageHeader
 import org.anmican.launcher.ui.Panel
 import org.anmican.launcher.ui.RefreshIconButton
 import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.components.AnmicanTactileCard
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.components.PressWeight
 import org.anmican.launcher.ui.home.subtitle
+import org.anmican.launcher.ui.theme.AnmicanTheme
+import org.anmican.launcher.ui.theme.ModrinthBrandGreen
+import org.anmican.launcher.ui.theme.ModrinthBrandOnGreen
 import org.anmican.launcher.version.GameInstance
 import org.anmican.launcher.version.mods.InstalledMod
 import org.anmican.launcher.version.mods.InstanceMods
-import org.anmican.launcher.version.mods.LocalMod
 import org.anmican.launcher.version.mods.ModGroup
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.RadioButton
+import top.yukonga.miuix.kmp.basic.Switch
 
 @Composable
 internal fun InstanceModsPage(
@@ -77,6 +79,8 @@ internal fun InstanceModsPage(
 ) {
     val navigator = LocalNavigator.current
     val context = LocalContext.current
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     val scope = rememberCoroutineScope()
     val groups by manager.groups.collectAsState()
     var loadError by remember(manager) { mutableStateOf<String?>(null) }
@@ -124,14 +128,19 @@ internal fun InstanceModsPage(
         uri?.let { runAction(showImportProgress = true) { manager.importJar(it) } }
     }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PageHeader(true, 160) { roomy ->
-            Text(stringResource(R.string.manage_mods), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(
+                stringResource(R.string.manage_mods),
+                style = type.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
+            )
             Text(
                 if (roomy) "·  ${instance.id}  ·  ${instance.subtitle()}" else instance.id,
                 Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
+                style = type.bodySmall,
+                color = colors.accent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -140,43 +149,71 @@ internal fun InstanceModsPage(
                 onClick = { refresh++ },
                 contentDescription = stringResource(R.string.mod_refresh),
                 enabled = !importing && !refreshing,
+                tonal = true,
             )
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val padding = PaddingValues(horizontal = 14.dp)
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             if (instance.loaderName != null && instance.minecraftVersion != null) {
-                Button(
+                AnmicanButton(
                     onClick = { navigator.open(VersionRoute.ModDownloads(instance.id)) },
-                    contentPadding = padding,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1BD96A),
-                        contentColor = Color(0xFF072A18),
-                    ),
+                    containerColor = ModrinthBrandGreen,
+                    contentColor = ModrinthBrandOnGreen,
+                    minHeight = 38.dp,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_download_mod), null, Modifier.size(18.dp))
-                    Text("  ${stringResource(R.string.mod_download_modrinth)}")
+                    Icon(
+                        painterResource(R.drawable.ic_download_mod),
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Text(stringResource(R.string.mod_download_modrinth), style = type.labelLarge)
                 }
             }
-            OutlinedButton(
+            AnmicanButton(
                 onClick = { picker.launch(arrayOf("*/*")) },
                 enabled = !importing,
-                contentPadding = padding,
+                primary = false,
+                minHeight = 38.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_import), null, Modifier.size(18.dp))
-                Text("  ${stringResource(R.string.mod_import_local)}")
+                Icon(
+                    painterResource(R.drawable.ic_import),
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                )
+                Text(stringResource(R.string.mod_import_local), style = type.labelLarge)
             }
         }
+
         if (instance.loaderName == null || instance.minecraftVersion == null) {
-            Text(stringResource(R.string.mod_requires_loader_hint), style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(R.string.mod_requires_loader_hint),
+                style = type.bodySmall,
+                color = colors.textSecondary,
+            )
         }
         ModPageStatus(stringResource(R.string.mod_importing).takeIf { importing }, loadError)
         LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 12.dp),
         ) {
             if (groups?.isEmpty() == true) {
-                item { Text(stringResource(R.string.mod_folder_empty)) }
+                item {
+                    Panel {
+                        Text(
+                            stringResource(R.string.mod_folder_empty),
+                            style = type.bodyMedium,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
             }
             items(groups.orEmpty(), key = { it.key }) { group ->
                 if (group.mods.size == 1) {
@@ -225,13 +262,19 @@ internal fun InstanceModsPage(
             title = { Text(stringResource(R.string.mod_delete_title)) },
             text = { Text(stringResource(R.string.mod_delete_message, instance.id, mod.jarName)) },
             confirmButton = {
-                TextButton(onClick = {
-                    removing = null
-                    runAction { manager.remove(mod.file) }
-                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                AnmicanButton(
+                    containerColor = colors.danger,
+                    contentColor = colors.onDanger,
+                    onClick = {
+                        removing = null
+                        runAction { manager.remove(mod.file) }
+                    },
+                ) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) }
+                AnmicanTextButton(onClick = { removing = null }, contentColor = colors.textSecondary) {
+                    Text(stringResource(R.string.cancel))
+                }
             },
         )
     }
@@ -246,25 +289,31 @@ private fun SingleModCard(
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
     val openLabel = stringResource(R.string.mod_open_details)
     val subtitle = listOfNotNull(
         mod.metadata.version?.takeIf { it.isNotBlank() },
         mod.jarName.takeIf { it != mod.displayName },
     ).joinToString(" · ")
-    Panel(
-        Modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(enabled = enabled, onClickLabel = openLabel, onClick = onOpen),
+    AnmicanTactileCard(
+        onClick = onOpen,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "$openLabel: ${mod.displayName}" },
+        weight = PressWeight.Card,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             ModIcon(mod.displayName, local = { manager.icon(mod.file) }, size = 36.dp)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     mod.displayName,
                     style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -272,7 +321,7 @@ private fun SingleModCard(
                     Text(
                         subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -284,8 +333,12 @@ private fun SingleModCard(
                 onCheckedChange = onToggle,
                 modifier = Modifier.semantics { contentDescription = mod.displayName },
             )
-            IconButton(onClick = onDelete, enabled = enabled) {
-                Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.mod_delete_label, mod.jarName))
+            AnmicanIconButton(onClick = onDelete, enabled = enabled, size = 34.dp, contentColor = colors.textSecondary) {
+                Icon(
+                    painterResource(R.drawable.ic_delete),
+                    stringResource(R.string.mod_delete_label, mod.jarName),
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
@@ -301,6 +354,7 @@ private fun MultiVersionModCard(
     onSelectVersion: (InstalledMod) -> Unit,
     onDelete: (InstalledMod) -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
     val anyEnabled = group.enabledMods.isNotEmpty()
     val versionCount = stringResource(R.string.mod_version_count, group.mods.size)
     val openLabel = stringResource(R.string.mod_open_details)
@@ -311,24 +365,24 @@ private fun MultiVersionModCard(
         else -> versionCount
     }
     Panel {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ModIcon(group.displayName, local = { manager.icon(primary.file) }, size = 36.dp)
                 Column(Modifier.weight(1f)) {
                     Text(
                         group.displayName,
                         style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         headerSubtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (group.hasConflict) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (group.hasConflict) colors.danger else colors.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -340,7 +394,7 @@ private fun MultiVersionModCard(
                     modifier = Modifier.semantics { contentDescription = group.displayName },
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = colors.border)
             group.mods.forEach { mod ->
                 val label = listOfNotNull(
                     mod.metadata.version?.takeIf { it.isNotBlank() },
@@ -349,11 +403,11 @@ private fun MultiVersionModCard(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
+                        .clip(AnmicanShapes.Small)
                         .clickable(enabled = enabled, onClickLabel = openLabel) { onOpen(mod) }
-                        .padding(vertical = 2.dp),
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     RadioButton(
                         selected = mod.enabled,
@@ -364,16 +418,15 @@ private fun MultiVersionModCard(
                         label,
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (mod.enabled) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (mod.enabled) colors.textPrimary else colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    IconButton(onClick = { onDelete(mod) }, enabled = enabled) {
+                    AnmicanIconButton(onClick = { onDelete(mod) }, enabled = enabled, size = 32.dp, contentColor = colors.textSecondary) {
                         Icon(
                             painterResource(R.drawable.ic_delete),
                             stringResource(R.string.mod_delete_label, mod.jarName),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 }

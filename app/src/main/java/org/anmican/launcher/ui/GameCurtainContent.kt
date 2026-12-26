@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,7 +35,10 @@ import org.anmican.launcher.R
 import org.anmican.launcher.settings.LandscapeImage
 import org.anmican.launcher.ui.home.VersionCaption
 import org.anmican.launcher.ui.landscape.Landscape
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.utils.ScreenEdges
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 
 /** Shared presentation. Lifecycle, startup status, input and actions are owned by the host. */
 @Composable
@@ -73,21 +75,35 @@ internal fun GameCurtainContent(
     }
 
     val subtitle = if (hasVersion) {
-        val loader = loaderLabel
-            ?: stringResource(R.string.vanilla)
+        val loader = loaderLabel ?: stringResource(R.string.vanilla)
         stringResource(R.string.minecraft_version, minecraftVersion ?: stringResource(R.string.unknown), loader)
     } else null
-    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxSize().then(
-            if (onBackgroundClick != null) Modifier.clickable(indication = null, interactionSource = null, onClick = onBackgroundClick)
-            else Modifier,
-        )) {
+    Surface(modifier.fillMaxSize(), color = AnmicanTheme.colors.background) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(
+                    if (onBackgroundClick != null) Modifier.clickable(
+                        indication = null,
+                        interactionSource = null,
+                        onClick = onBackgroundClick,
+                    )
+                    else Modifier,
+                ),
+        ) {
             Landscape(
-                id = instanceId, image = image,
-                modifier = Modifier.fillMaxSize().sharedLandscape(instanceId, restingRadius = 0.dp).landscapeScrim(),
+                id = instanceId,
+                image = image,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .sharedLandscape(instanceId, restingRadius = 0.dp)
+                    .landscapeScrim(),
             )
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(margins),
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .then(margins),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -103,22 +119,31 @@ internal fun GameCurtainContent(
                         color = Color.White.copy(alpha = .85f),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    if (showProgress) LinearProgressIndicator(
-                        Modifier.widthIn(max = 260.dp).fillMaxWidth(),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = .28f),
-                    )
+                    if (showProgress) {
+                        LinearProgressIndicator(
+                            modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth(),
+                            height = 4.dp,
+                            colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                foregroundColor = Color.White,
+                                backgroundColor = Color.White.copy(alpha = 0.28f),
+                            ),
+                        )
+                    }
                 }
                 val actionSize = Modifier.widthIn(min = 160.dp, max = 260.dp).heightIn(min = 56.dp)
                 LaunchActionButton(
-                    onClick = onAction, enabled = actionEnabled, curtain = true,
+                    onClick = onAction,
+                    enabled = actionEnabled,
+                    curtain = true,
                     modifier = if (onActionBounds == null) actionSize else actionSize.onGloballyPositioned {
                         onActionBounds(it.boundsInWindow(clipBounds = false))
                     },
                 ) {
                     Text(
-                        actionLabel, style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        actionLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

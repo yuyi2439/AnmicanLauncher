@@ -8,26 +8,21 @@ package org.anmican.launcher.ui.tasks
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,7 +44,12 @@ import kotlinx.coroutines.withContext
 import org.anmican.launcher.R
 import org.anmican.launcher.tasks.TaskSnapshot
 import org.anmican.launcher.tasks.TaskState
-import org.anmican.launcher.ui.theme.success
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanCard
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.theme.AnmicanTheme
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 
 @Composable
 internal fun TaskDetailPane(
@@ -61,6 +60,7 @@ internal fun TaskDetailPane(
     onCancel: () -> Unit,
 ) {
     val context = LocalContext.current
+    val colors = AnmicanTheme.colors
     val failed = task.state is TaskState.Failed
     val log = task.log
     var errors by remember(task.id, failed) { mutableStateOf(failed) }
@@ -158,11 +158,11 @@ internal fun TaskDetailPane(
                     Spacer(Modifier.weight(1f))
                 }
                 if (onClose != null) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                    AnmicanIconButton(onClick = onClose, size = 34.dp, contentColor = colors.textSecondary) {
                         Icon(
                             painterResource(R.drawable.ic_close),
                             contentDescription = stringResource(R.string.close),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -191,16 +191,17 @@ internal fun TaskDetailPane(
                     task.title,
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 TaskStatusBadge(task.state)
                 if (onClose != null) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                    AnmicanIconButton(onClick = onClose, size = 34.dp, contentColor = colors.textSecondary) {
                         Icon(
                             painterResource(R.drawable.ic_close),
                             contentDescription = stringResource(R.string.close),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -253,7 +254,7 @@ private fun TaskSummaryCard(
     showCancel: Boolean,
     onCancel: () -> Unit,
 ): Boolean {
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     val state = task.state
     val activeMessage = when (state) {
         is TaskState.Running -> state.message
@@ -273,22 +274,27 @@ private fun TaskSummaryCard(
     }
 
     val container = when (state) {
-        is TaskState.Failed -> colors.errorContainer.copy(alpha = 0.45f)
-        is TaskState.Succeeded -> colors.success.copy(alpha = 0.10f)
-        else -> colors.surfaceContainerLow
+        is TaskState.Failed -> colors.dangerSoft
+        is TaskState.Succeeded -> colors.successSoft
+        else -> colors.background
     }
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+    val border = when (state) {
+        is TaskState.Failed -> BorderStroke(0.75.dp, colors.danger.copy(alpha = 0.25f))
+        is TaskState.Succeeded -> BorderStroke(0.75.dp, colors.success.copy(alpha = 0.25f))
+        else -> BorderStroke(0.75.dp, colors.border)
+    }
+    AnmicanCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = AnmicanShapes.Control,
         color = container,
+        border = border,
+        contentPadding = PaddingValues(
+            horizontal = if (compact) 12.dp else 14.dp,
+            vertical = if (compact) 10.dp else 12.dp,
+        ),
     ) {
         Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = if (compact) 12.dp else 14.dp,
-                    vertical = if (compact) 10.dp else 12.dp,
-                ),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
         ) {
             when (state) {
@@ -297,8 +303,8 @@ private fun TaskSummaryCard(
                         if (!activeMessage.isNullOrBlank()) {
                             Text(
                                 activeMessage,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
                             )
                         }
                         if (task.completedStages.isNotEmpty()) {
@@ -328,13 +334,24 @@ private fun TaskSummaryCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     actions.forEach { action ->
-                        FilledTonalButton(onClick = action.onClick) {
-                            Text(stringResource(action.labelRes))
+                        AnmicanButton(
+                            onClick = action.onClick,
+                            primary = false,
+                            minHeight = 34.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(stringResource(action.labelRes), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                     if (showCancel) {
-                        OutlinedButton(onClick = onCancel) {
-                            Text(stringResource(R.string.cancel_task))
+                        AnmicanButton(
+                            onClick = onCancel,
+                            primary = false,
+                            minHeight = 34.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            contentColor = colors.danger,
+                        ) {
+                            Text(stringResource(R.string.cancel_task), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -346,7 +363,7 @@ private fun TaskSummaryCard(
 
 @Composable
 private fun TaskOutcomeContent(stage: String?, state: TaskState.Finished) {
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     when (state) {
         is TaskState.Succeeded -> Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -358,7 +375,7 @@ private fun TaskOutcomeContent(stage: String?, state: TaskState.Finished) {
                 tint = colors.success,
                 modifier = Modifier.size(18.dp),
             )
-            Text(state.message, style = MaterialTheme.typography.bodyMedium)
+            Text(state.message, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
         }
         is TaskState.Failed -> {
             val summary = listOfNotNull(
@@ -372,7 +389,7 @@ private fun TaskOutcomeContent(stage: String?, state: TaskState.Finished) {
                 Icon(
                     painterResource(R.drawable.ic_warning),
                     contentDescription = null,
-                    tint = colors.error,
+                    tint = colors.danger,
                     modifier = Modifier
                         .padding(top = 2.dp)
                         .size(18.dp),
@@ -381,7 +398,7 @@ private fun TaskOutcomeContent(stage: String?, state: TaskState.Finished) {
                     Text(
                         summary,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colors.error,
+                        color = colors.danger,
                     )
                 }
             }
@@ -389,7 +406,7 @@ private fun TaskOutcomeContent(stage: String?, state: TaskState.Finished) {
         is TaskState.Cancelled -> Text(
             state.message,
             style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
+            color = colors.textSecondary,
         )
     }
 }
@@ -402,7 +419,7 @@ private fun TaskProgressDetail(
     completedStages: List<String>,
     paused: Boolean = false,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -411,36 +428,33 @@ private fun TaskProgressDetail(
         Text(
             stage ?: stringResource(R.string.preparing_task),
             style = MaterialTheme.typography.titleSmall,
+            color = colors.textPrimary,
         )
         fraction?.let {
             Text(
                 "${(it * 100).toInt()}%",
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = colors.primary,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.accent,
             )
         }
     }
     if (fraction != null) {
         LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(CircleShape),
+            progress = fraction,
+            modifier = Modifier.fillMaxWidth(),
+            height = 5.dp,
         )
     } else if (!paused) {
         LinearProgressIndicator(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(CircleShape),
+            modifier = Modifier.fillMaxWidth(),
+            height = 5.dp,
         )
     }
     message?.let {
         Text(
             it,
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
         )
     }
     if (completedStages.isNotEmpty()) {
@@ -450,19 +464,20 @@ private fun TaskProgressDetail(
 
 @Composable
 private fun CompletedStagesChips(completedStages: List<String>) {
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         completedStages.forEach { completed ->
-            Surface(
-                shape = CircleShape,
-                color = colors.surfaceContainerHigh,
+            AnmicanCard(
+                shape = AnmicanShapes.Small,
+                color = colors.surfaceSunken,
+                border = null,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Row(
-                    Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -475,7 +490,7 @@ private fun CompletedStagesChips(completedStages: List<String>) {
                     Text(
                         completed,
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
+                        color = colors.textSecondary,
                     )
                 }
             }

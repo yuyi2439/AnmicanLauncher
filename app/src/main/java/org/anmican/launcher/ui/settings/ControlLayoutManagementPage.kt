@@ -9,19 +9,15 @@ package org.anmican.launcher.ui.settings
 import android.app.Application
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import org.anmican.launcher.ui.SceneAlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,6 +34,12 @@ import org.anmican.launcher.R
 import org.anmican.launcher.components.layout.ControlLayoutManager
 import org.anmican.launcher.components.layout.ExportFormat
 import org.anmican.launcher.components.layout.StoredControlLayout
+import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.theme.AnmicanTheme
+import top.yukonga.miuix.kmp.basic.TextField
 
 private enum class LayoutDialog { Detail, Rename, Delete }
 
@@ -72,18 +74,14 @@ internal fun ControlLayoutManagementPage(manager: ControlLayoutManager? = null) 
     ) { uri ->
         val id = pendingExportId
         pendingExportId = null
-        if (uri != null && id != null) {
-            layoutManager.export(id, uri, ExportFormat.JSON)
-        }
+        if (uri != null && id != null) layoutManager.export(id, uri, ExportFormat.JSON)
     }
     val zipExporter = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
         val id = pendingExportId
         pendingExportId = null
-        if (uri != null && id != null) {
-            layoutManager.export(id, uri, ExportFormat.ZIP)
-        }
+        if (uri != null && id != null) layoutManager.export(id, uri, ExportFormat.ZIP)
     }
 
     ComponentManagementLayout(
@@ -115,9 +113,9 @@ internal fun ControlLayoutManagementPage(manager: ControlLayoutManager? = null) 
         item(key = "layout-tip") {
             Text(
                 stringResource(R.string.acl_control_pack_hint),
-                Modifier.padding(top = 4.dp),
+                Modifier.padding(top = 4.dp, start = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = AnmicanTheme.colors.textTertiary,
             )
         }
     }
@@ -133,6 +131,7 @@ private fun ControlLayoutItem(
     onDelete: () -> Unit,
     onExport: () -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
     var dialog by rememberSaveable { mutableStateOf<LayoutDialog?>(null) }
     var renameText by rememberSaveable { mutableStateOf("") }
     val dismiss = { dialog = null }
@@ -158,30 +157,30 @@ private fun ControlLayoutItem(
             if (item.valid) onSelect() else dialog = LayoutDialog.Detail
         },
     ) {
-        IconButton(onClick = { dialog = LayoutDialog.Detail }) {
-            Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.details))
+        AnmicanIconButton(onClick = { dialog = LayoutDialog.Detail }, size = 34.dp, contentColor = colors.textSecondary) {
+            Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.details), modifier = Modifier.size(18.dp))
         }
         if (!item.builtIn) {
             if (item.valid) {
-                IconButton(
+                AnmicanIconButton(
                     onClick = {
                         renameText = item.displayName
                         dialog = LayoutDialog.Rename
                     },
                     enabled = enabled,
+                    size = 34.dp,
+                    contentColor = colors.textSecondary,
                 ) {
-                    Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.rename))
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.rename), modifier = Modifier.size(18.dp))
                 }
             }
-            IconButton(
+            AnmicanIconButton(
                 onClick = { dialog = LayoutDialog.Delete },
                 enabled = enabled,
+                size = 34.dp,
+                contentColor = if (enabled) colors.danger else colors.textTertiary,
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_delete),
-                    contentDescription = stringResource(R.string.delete),
-                    tint = if (enabled) MaterialTheme.colorScheme.error else LocalContentColor.current,
-                )
+                Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete), modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -207,22 +206,19 @@ private fun ControlLayoutItem(
         SceneAlertDialog(
             onDismissRequest = dismiss,
             title = { Text(item.displayName) },
-            text = {
-                Text(detailBody, Modifier.verticalScroll(rememberScrollState()))
-            },
+            text = { Text(detailBody, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
-                TextButton(onClick = dismiss) { Text(stringResource(R.string.close)) }
+                AnmicanButton(onClick = dismiss, primary = false) {
+                    Text(stringResource(R.string.close))
+                }
             },
             dismissButton = if (item.valid) {
                 {
-                    TextButton(enabled = enabled, onClick = {
-                        dismiss()
-                        onExport()
-                    }) { Text(exportLabel) }
+                    AnmicanTextButton(enabled = enabled, onClick = { dismiss(); onExport() }) {
+                        Text(exportLabel)
+                    }
                 }
-            } else {
-                null
-            },
+            } else null,
         )
     }
 
@@ -230,17 +226,25 @@ private fun ControlLayoutItem(
         SceneAlertDialog(
             onDismissRequest = dismiss,
             title = { Text(stringResource(R.string.rename_layout_folder)) },
-            text = { OutlinedTextField(renameText, { renameText = it }, singleLine = true) },
+            text = {
+                TextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
             confirmButton = {
-                TextButton(
+                AnmicanButton(
                     enabled = renameText.isNotBlank() && renameText.length <= 64 && enabled,
-                    onClick = {
-                        onRename(renameText)
-                        dismiss()
-                    },
+                    onClick = { onRename(renameText); dismiss() },
                 ) { Text(stringResource(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                AnmicanTextButton(onClick = dismiss, contentColor = colors.textSecondary) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 
@@ -250,16 +254,18 @@ private fun ControlLayoutItem(
             title = { Text(stringResource(R.string.delete_control_layout)) },
             text = { Text(stringResource(R.string.delete_layout_warning, item.displayName)) },
             confirmButton = {
-                TextButton(
+                AnmicanButton(
                     enabled = enabled,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    onClick = {
-                        onDelete()
-                        dismiss()
-                    },
+                    containerColor = colors.danger,
+                    contentColor = colors.onDanger,
+                    onClick = { onDelete(); dismiss() },
                 ) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                AnmicanTextButton(onClick = dismiss, contentColor = colors.textSecondary) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 }

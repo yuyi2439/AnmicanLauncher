@@ -33,6 +33,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.anmican.launcher.download.DownloadEngine
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.theme.AnmicanTheme
 
 private val icons = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
     override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -66,24 +68,31 @@ internal fun ModIcon(name: String, url: String? = null, size: Dp = 44.dp, local:
             null
         }
     }
-    Box(Modifier.size(size).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        contentAlignment = Alignment.Center) {
+    val colors = AnmicanTheme.colors
+    Box(
+        Modifier.size(size).clip(AnmicanShapes.Small).background(colors.surfaceSunken),
+        contentAlignment = Alignment.Center,
+    ) {
         val image = bitmap
         if (image != null) Image(image.asImageBitmap(), null, Modifier.size(size))
-        else Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        else Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = colors.accent)
     }
 }
 
 @Composable
 internal fun ModTitle(title: String, translated: String?) {
+    val colors = AnmicanTheme.colors
     val localized = translated?.takeIf { it.isNotBlank() && !it.equals(title, ignoreCase = true) }
     Text(
         buildAnnotatedString {
             append(localized ?: title)
-            if (localized != null) withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+            if (localized != null) withStyle(SpanStyle(color = colors.textSecondary)) {
                 append(" · $title")
             }
         },
-        style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.titleMedium,
+        color = colors.textPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }

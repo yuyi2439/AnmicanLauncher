@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,9 +36,13 @@ import org.anmican.launcher.download.formatByteCount
 import org.anmican.launcher.ui.LocalNavigator
 import org.anmican.launcher.ui.Panel
 import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.components.AnmicanBadge
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanTextButton
 import org.anmican.launcher.ui.tasks.TaskOriginHandle
 import org.anmican.launcher.ui.tasks.rememberTaskOrigin
 import org.anmican.launcher.ui.tasks.taskOrigin
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.version.mods.InstanceMods
 import org.anmican.launcher.version.mods.LocalMod
 import org.anmican.launcher.version.mods.McimTranslate
@@ -57,6 +60,8 @@ private data class CompatibleVersions(val target: ModTarget, val versions: List<
 @Composable
 internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: ModDetailSource) {
     val navigator = LocalNavigator.current
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     val local = (source as? ModDetailSource.Local)?.let { LocalMod(it.filename) }
     val localMeta = remember(manager, local) { local?.let(manager::readLocalMetadata) }
     var details by remember(manager, source) { mutableStateOf<Result<ResolvedMod?>?>(null) }
@@ -136,7 +141,6 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // Project IDs still link to the correct page if names are unavailable.
         }
     }
 
@@ -160,13 +164,15 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                     Text(stringResource(R.string.mod_install_dialog_message, names))
                 },
                 confirmButton = {
-                    TextButton(onClick = { start(true, depOrigin) }, modifier = Modifier.taskOrigin(depOrigin)) {
+                    AnmicanButton(onClick = { start(true, depOrigin) }, modifier = Modifier.taskOrigin(depOrigin)) {
                         Text(stringResource(R.string.mod_install_with_deps))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pending = null }) { Text(stringResource(R.string.cancel)) }
-                    TextButton(onClick = { start(false, onlyOrigin) }, modifier = Modifier.taskOrigin(onlyOrigin)) {
+                    AnmicanTextButton(onClick = { pending = null }, contentColor = colors.textSecondary) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    AnmicanTextButton(onClick = { start(false, onlyOrigin) }, modifier = Modifier.taskOrigin(onlyOrigin)) {
                         Text(stringResource(R.string.mod_install_only_main))
                     }
                 },
@@ -174,7 +180,7 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
         }
     }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ModPageHeader(stringResource(R.string.mod_detail_title))
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -193,23 +199,25 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                                 ModTitle(project.title, entry?.title)
                             }
                             val description = translatedDesc ?: project.description
-                            if (description.isNotBlank()) Text(description)
+                            if (description.isNotBlank()) {
+                                Text(description, style = type.bodyMedium, color = colors.textSecondary)
+                            }
                             ModWebsiteLinks(project, entry)
                         }
                         if (local != null) {
                             val title = localMeta?.name?.takeIf { it.isNotBlank() } ?: local.jarName
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 if (project == null) ModIcon(title, local = { manager.icon(local) })
                                 Column {
-                                    Text(title, style = MaterialTheme.typography.titleSmall)
+                                    Text(title, style = type.titleSmall, color = colors.textPrimary)
                                     if (title != local.jarName) {
                                         Text(
                                             local.jarName,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = type.bodySmall,
+                                            color = colors.textSecondary,
                                         )
                                     }
                                 }
@@ -223,9 +231,9 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                                 localMeta?.modId?.takeIf { it.isNotBlank() },
                                 status,
                             ).joinToString(" · ")
-                            Text(metaLine, style = MaterialTheme.typography.bodySmall)
+                            Text(metaLine, style = type.bodySmall, color = colors.textSecondary)
                             if (project == null && !localMeta?.description.isNullOrBlank()) {
-                                Text(localMeta.description, style = MaterialTheme.typography.bodyMedium)
+                                Text(localMeta.description, style = type.bodyMedium, color = colors.textSecondary)
                             }
                         }
                     }
@@ -243,15 +251,25 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                         detailsError?.let { it.message ?: appString(R.string.mod_detail_load_failed) },
                     )
                     if (detailsError != null) {
-                        TextButton(onClick = { detailRetry++ }) { Text(stringResource(R.string.retry)) }
+                        AnmicanTextButton(onClick = { detailRetry++ }) { Text(stringResource(R.string.retry)) }
                     } else if (details != null && project == null) {
-                        Text(stringResource(R.string.mod_no_modrinth_match))
+                        Text(
+                            stringResource(R.string.mod_no_modrinth_match),
+                            style = type.bodySmall,
+                            color = colors.textSecondary,
+                        )
                     }
                 }
             }
 
             if (project != null) {
-                item { Text(stringResource(R.string.mod_compatible_versions), style = MaterialTheme.typography.titleMedium) }
+                item {
+                    Text(
+                        stringResource(R.string.mod_compatible_versions),
+                        style = type.titleMedium,
+                        color = colors.textPrimary,
+                    )
+                }
                 val versionError = compatible?.exceptionOrNull()
                 if (available == null || available.versions.isEmpty()) {
                     item {
@@ -260,7 +278,7 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                             versionError?.let { it.message ?: appString(R.string.mod_versions_load_failed) },
                         )
                         if (versionError != null) {
-                            TextButton(onClick = { versionRetry++ }) {
+                            AnmicanTextButton(onClick = { versionRetry++ }) {
                                 Text(stringResource(R.string.mod_retry_versions))
                             }
                         } else if (compatible != null) {
@@ -268,7 +286,9 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                                 stringResource(
                                     if (available == null) R.string.mod_requires_loader_hint
                                     else R.string.mod_no_compatible_versions
-                                )
+                                ),
+                                style = type.bodySmall,
+                                color = colors.textSecondary,
                             )
                         }
                     }
@@ -284,8 +304,8 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(version.number, style = MaterialTheme.typography.titleSmall)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(version.number, style = type.titleSmall, color = colors.textPrimary)
                                     val channel = stringResource(
                                         when (version.channel) {
                                             "release" -> R.string.mod_channel_release
@@ -295,13 +315,15 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                                     )
                                     Text(
                                         "$channel · ${formatByteCount(checkNotNull(version.jar).size)}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = type.bodySmall,
+                                        color = colors.textSecondary,
                                     )
                                 }
                                 if (localState == true) {
-                                    Text(
-                                        stringResource(R.string.mod_status_installed),
-                                        color = MaterialTheme.colorScheme.primary,
+                                    AnmicanBadge(
+                                        text = stringResource(R.string.mod_status_installed),
+                                        containerColor = colors.successSoft,
+                                        contentColor = colors.success,
                                     )
                                 } else {
                                     val actionRes = when {
@@ -310,8 +332,11 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                                         else -> R.string.mod_action_install
                                     }
                                     val modOrigin = rememberTaskOrigin()
-                                    TextButton(
+                                    AnmicanButton(
                                         enabled = installingVersion == null,
+                                        primary = localState == null && !hasAnyInstalled,
+                                        minHeight = 34.dp,
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                         modifier = Modifier.taskOrigin(modOrigin),
                                         onClick = {
                                             if (version.dependencies.any { it.type == "required" }) pending = version
@@ -329,7 +354,7 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                                                 }
                                             }
                                         },
-                                    ) { Text(stringResource(actionRes)) }
+                                    ) { Text(stringResource(actionRes), style = type.labelLarge) }
                                 }
                             }
                             val dependencies = version.dependencies.filter {
@@ -338,8 +363,8 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                             if (dependencies.none { it.type == "required" }) {
                                 Text(
                                     stringResource(R.string.mod_no_required_deps),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = type.bodySmall,
+                                    color = colors.textTertiary,
                                 )
                             }
                             for (dependency in dependencies) {
@@ -360,9 +385,8 @@ internal fun ModDetailPage(manager: InstanceMods, instanceId: String, source: Mo
                                             )
                                         )
                                     } else Modifier,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (linked) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = type.bodyMedium,
+                                    color = if (linked) colors.accent else colors.textSecondary,
                                 )
                             }
                         }

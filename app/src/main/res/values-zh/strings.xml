@@ -882,4 +882,5 @@
     <string name="bmclapi_credit">部分 Minecraft 游戏文件和加载器由 BMCLAPI 提供镜像下载。</string>
     <string name="bmclapi_terms">BMCLAPI 使用协议与文档</string>
     <string name="bmclapi_link_failed">无法打开 BMCLAPI 文档</string>
+    <string name="set_as_active_version">设为当前启动</string>
 </resources>

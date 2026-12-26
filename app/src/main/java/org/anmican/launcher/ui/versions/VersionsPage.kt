@@ -7,15 +7,20 @@
 package org.anmican.launcher.ui.versions
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,23 +42,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,20 +84,32 @@ import org.anmican.launcher.ui.PageHeader
 import org.anmican.launcher.ui.Panel
 import org.anmican.launcher.ui.RefreshIconButton
 import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.SceneDropdownMenu
 import org.anmican.launcher.ui.Skeleton
 import org.anmican.launcher.ui.UiSection
+import org.anmican.launcher.ui.components.AnmicanBadge
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.components.AnmicanTactileCard
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.components.PressWeight
+import org.anmican.launcher.ui.components.tactilePress
 import org.anmican.launcher.ui.home.subtitle
 import org.anmican.launcher.ui.landscape.Landscape
 import org.anmican.launcher.ui.landscape.LocalOpenLandscapeEditor
 import org.anmican.launcher.ui.landscape.rememberLandscapeImage
 import org.anmican.launcher.ui.tasks.rememberTaskOrigin
 import org.anmican.launcher.ui.tasks.taskOrigin
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.version.GameInstance
 import org.anmican.launcher.version.messageRes
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.TextField
+import org.anmican.launcher.ui.components.SquircleShape
 
 private const val TOUCH_CONTROLLER_ID = "U7KwGAnT"
 
-// Reserve room for controls and padding, then scale the title space with the font.
 internal fun versionColumns(widthDp: Float, fontScale: Float): Int =
     if (widthDp >= 2 * (104 + 208 * fontScale.coerceAtLeast(1f)) + 10) 2 else 1
 
@@ -114,6 +124,8 @@ internal fun VersionsPage(
     val installation by installationVm.state.collectAsState()
     val edit = LocalOpenLandscapeEditor.current
     val haptics = LocalHapticFeedback.current
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     val repairOrigin = rememberTaskOrigin()
     val onInstall = { navigator.open(VersionRoute.Install) }
     val query = rememberTextFieldState()
@@ -144,49 +156,51 @@ internal fun VersionsPage(
     val dialogCanModify = activeTarget != null &&
         !state.busy && !installation.isBusy(activeName) && !state.scanningInstalled
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PageHeader(true, 224) { roomy ->
             val enabled = !state.busy && !state.scanningInstalled
-            ImportPackButton(
-                directory = state.versionDirectory,
-                snapshotReady = state.installedVersionsReady,
-                enabled = enabled,
+            Text(
+                stringResource(R.string.versions),
+                style = type.titleMedium,
+                color = colors.textPrimary,
+                maxLines = 1,
             )
-            if (roomy) {
-                androidx.compose.material3.Button(onClick = onInstall, enabled = enabled) {
-                    Text(stringResource(R.string.install_game))
-                }
+            if (state.installedVersionsReady) {
+                AnmicanBadge(text = state.installedVersions.size.toString())
             } else {
-                FilledTonalIconButton(onClick = onInstall, enabled = enabled) {
-                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.install_game))
-                }
+                Skeleton(Modifier.width(26.dp).height(18.dp), SquircleShape(6.dp))
             }
-            RefreshIconButton(
-                refreshing = state.scanningInstalled,
-                onClick = vm::refreshInstalledVersions,
-                contentDescription = stringResource(R.string.refresh_local_versions),
-                enabled = enabled,
-            )
-            if (roomy) {
-                if (state.installedVersions.size > 3) {
+            if (roomy && state.installedVersions.size > 3) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(AnmicanShapes.Small)
+                        .background(colors.surface)
+                        .border(0.75.dp, colors.border, AnmicanShapes.Small)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_search_mod),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = colors.textTertiary,
+                    )
                     BasicTextField(
                         state = query,
                         lineLimits = TextFieldLineLimits.SingleLine,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.weight(1f),
+                        textStyle = type.bodyMedium.copy(color = colors.textPrimary),
+                        cursorBrush = SolidColor(colors.accent),
                         decorator = { field ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (query.text.isEmpty()) {
                                     Text(
-                                        stringResource(R.string.version_count, visible.size) +
-                                            "  ·  " + stringResource(R.string.instance_name),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        stringResource(R.string.instance_name),
+                                        style = type.bodySmall,
+                                        color = colors.textTertiary,
                                         maxLines = 1,
                                     )
                                 }
@@ -194,33 +208,74 @@ internal fun VersionsPage(
                             }
                         },
                     )
-                } else if (state.installedVersionsReady) {
-                    Text(
-                        stringResource(R.string.version_count, state.installedVersions.size),
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                }
+            } else {
+                Box(Modifier.weight(1f))
+            }
+            RefreshIconButton(
+                refreshing = state.scanningInstalled,
+                onClick = vm::refreshInstalledVersions,
+                contentDescription = stringResource(R.string.refresh_local_versions),
+                enabled = enabled,
+                tonal = true,
+            )
+            ImportPackButton(
+                directory = state.versionDirectory,
+                snapshotReady = state.installedVersionsReady,
+                enabled = enabled,
+            )
+            if (roomy) {
+                AnmicanButton(
+                    onClick = onInstall,
+                    enabled = enabled,
+                    minHeight = 36.dp,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_add),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
                     )
-                } else {
-                    Skeleton(Modifier.width(56.dp).height(12.dp))
+                    Text(stringResource(R.string.install_game), style = type.labelLarge, maxLines = 1)
+                }
+            } else {
+                AnmicanIconButton(
+                    onClick = onInstall,
+                    enabled = enabled,
+                    tonal = true,
+                    size = 36.dp,
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent,
+                    border = null,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_add),
+                        contentDescription = stringResource(R.string.install_game),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
+
         if (state.installedVersionsReady && state.installedVersions.isEmpty()) {
-            UiSection(stringResource(R.string.no_game_versions_yet), stringResource(R.string.first_install_hint)) {
+            UiSection(
+                stringResource(R.string.no_game_versions_yet),
+                stringResource(R.string.first_install_hint),
+            ) {
                 Text(
                     stringResource(R.string.version_isolation_hint),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = type.bodyMedium,
+                    color = colors.textSecondary,
                 )
             }
             return@Column
         }
-        val colors = MaterialTheme.colorScheme
+
         Row(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(bottom = 8.dp),
+                .padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LazyColumn(
@@ -237,7 +292,7 @@ internal fun VersionsPage(
                             Modifier
                                 .fillMaxWidth()
                                 .height(68.dp),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = AnmicanShapes.Control,
                         )
                     }
                 }
@@ -261,14 +316,17 @@ internal fun VersionsPage(
                     )
                 }
             }
+
             AnimatedContent(
                 targetState = selectedVersion?.id,
                 modifier = Modifier
                     .weight(0.60f)
                     .fillMaxHeight(),
                 transitionSpec = {
-                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.97f, animationSpec = tween(180))) togetherWith
-                        fadeOut(tween(120))
+                    (fadeIn(tween(180)) + scaleIn(
+                        initialScale = 0.97f,
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
+                    )) togetherWith fadeOut(tween(120))
                 },
                 label = "version-detail",
             ) { targetId ->
@@ -276,19 +334,20 @@ internal fun VersionsPage(
                 if (target == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (!state.installedVersionsReady) {
-                            Skeleton(
-                                Modifier.fillMaxSize(),
-                                shape = RoundedCornerShape(20.dp),
-                            )
+                            Skeleton(Modifier.fillMaxSize(), shape = AnmicanShapes.Card)
                         }
                     }
                     return@AnimatedContent
                 }
                 val name = target.id
+                val isActive = state.launchVersionId == name
                 val operating = installation.isBusy(name)
                 val canModify = !state.busy && !operating && !state.scanningInstalled
+                val canSetActive = !isActive && target.launchable && canModify
                 val editLabel = stringResource(R.string.landscape_edit)
-                val issue = target.configurationError?.userMessage(R.string.cannot_read_version_json) ?: target.unsupportedReason
+                val issue = target.configurationError?.userMessage(R.string.cannot_read_version_json)
+                    ?: target.unsupportedReason
+
                 Column(
                     Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -296,8 +355,8 @@ internal fun VersionsPage(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(104.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                            .height(116.dp)
+                            .clip(AnmicanShapes.Card)
                             .combinedClickable(
                                 enabled = canModify && edit != null,
                                 onClickLabel = null,
@@ -310,114 +369,176 @@ internal fun VersionsPage(
                                 }) else null,
                             ),
                     ) {
-                        Landscape(
-                            target.id,
-                            rememberLandscapeImage(target),
-                            Modifier.fillMaxSize(),
-                        )
+                        Landscape(target.id, rememberLandscapeImage(target), Modifier.fillMaxSize())
                         Box(
                             Modifier
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        0f to Color.Black.copy(alpha = 0.10f),
-                                        0.45f to Color.Black.copy(alpha = 0.20f),
-                                        1f to Color.Black.copy(alpha = 0.68f),
+                                        0f to Color.Black.copy(alpha = 0.08f),
+                                        0.45f to Color.Black.copy(alpha = 0.22f),
+                                        1f to Color.Black.copy(alpha = 0.72f),
                                     ),
                                 ),
                         )
-                        Box(
-                            Modifier
+                        Row(
+                            modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Surface(
-                                onClick = { more = true },
-                                shape = CircleShape,
-                                color = Color.Black.copy(alpha = 0.36f),
-                                contentColor = Color.White,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .taskOrigin(repairOrigin),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
+                            if (isActive) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(SquircleShape(10.dp))
+                                        .background(colors.accent.copy(alpha = 0.90f))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_check),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = colors.onAccent,
+                                    )
+                                    Text(
+                                        stringResource(R.string.selected_version),
+                                        style = type.labelSmall,
+                                        color = colors.onAccent,
+                                    )
+                                }
+                            } else if (canSetActive) {
+                                val setSrc = remember { MutableInteractionSource() }
+                                Box(
+                                    modifier = Modifier
+                                        .tactilePress(setSrc, weight = PressWeight.Light)
+                                        .clip(SquircleShape(10.dp))
+                                        .background(Color.Black.copy(alpha = 0.40f))
+                                        .clickable(
+                                            interactionSource = setSrc,
+                                            indication = LocalIndication.current,
+                                        ) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            vm.selectInstalled(target.id)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.set_as_active_version),
+                                        style = type.labelSmall,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                            Box {
+                                val moreSrc = remember { MutableInteractionSource() }
+                                Box(
+                                    modifier = Modifier
+                                        .tactilePress(moreSrc, weight = PressWeight.Light)
+                                        .size(32.dp)
+                                        .clip(SquircleShape(10.dp))
+                                        .background(Color.Black.copy(alpha = 0.36f))
+                                        .clickable(
+                                            interactionSource = moreSrc,
+                                            indication = LocalIndication.current,
+                                        ) { more = true }
+                                        .taskOrigin(repairOrigin),
+                                    contentAlignment = Alignment.Center,
+                                ) {
                                     Icon(
                                         painterResource(R.drawable.ic_more_vert),
                                         contentDescription = stringResource(R.string.more_actions),
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.White,
                                     )
                                 }
-                            }
-                            DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                                if (edit != null) {
+                                SceneDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                                    if (edit != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.landscape_edit)) },
+                                            enabled = canModify,
+                                            onClick = {
+                                                more = false
+                                                val _ = edit(target)
+                                            },
+                                        )
+                                    }
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.landscape_edit)) },
+                                        text = { Text(stringResource(R.string.repair_version)) },
+                                        enabled = !state.busy && !installation.versionBusy && target.minecraftVersion != null,
+                                        onClick = {
+                                            more = false
+                                            repairOrigin.capture()
+                                            if (vm.repairVersion(name)) navigator.dismissForTask()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.rename_version_action)) },
                                         enabled = canModify,
                                         onClick = {
                                             more = false
-                                            val _ = edit(target)
+                                            editedName = name
+                                            showRename = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(R.string.delete_version),
+                                                color = colors.danger,
+                                            )
+                                        },
+                                        enabled = canModify,
+                                        onClick = {
+                                            more = false
+                                            showDelete = true
                                         },
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.repair_version)) },
-                                    enabled = !state.busy && !installation.versionBusy && target.minecraftVersion != null,
-                                    onClick = {
-                                        more = false
-                                        repairOrigin.capture()
-                                        if (vm.repairVersion(name)) navigator.dismissForTask()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.rename_version_action)) },
-                                    enabled = canModify,
-                                    onClick = {
-                                        more = false
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                target.id,
+                                style = type.headlineSmall,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable(enabled = canModify) {
                                         editedName = name
                                         showRename = true
                                     },
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(R.string.delete_version),
-                                            color = colors.error,
-                                        )
-                                    },
-                                    enabled = canModify,
-                                    onClick = {
-                                        more = false
-                                        showDelete = true
-                                    },
-                                )
-                            }
+                            )
+                            Text(
+                                target.subtitle(),
+                                style = type.bodySmall,
+                                color = Color.White.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Text(
-                            target.id,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(start = 18.dp, end = 18.dp, bottom = 14.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(enabled = canModify) {
-                                    editedName = name
-                                    showRename = true
-                                },
-                        )
                     }
+
                     if (issue != null) {
                         Text(
                             issue,
-                            color = colors.error,
-                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.danger,
+                            style = type.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     }
+
                     Row(
                         Modifier
                             .weight(1f)
@@ -445,30 +566,39 @@ internal fun VersionsPage(
                             )
                         }
                     }
-                    Surface(
+
+                    AnmicanTactileCard(
                         onClick = { showExport = true },
                         enabled = canModify && target.minecraftVersion != null,
-                        shape = MaterialTheme.shapes.large,
-                        color = colors.surfaceContainer,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp),
+                            .height(58.dp),
+                        weight = PressWeight.Card,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
                         Row(
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 18.dp),
+                            Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Icon(
-                                painterResource(R.drawable.ic_download_mod),
-                                contentDescription = null,
-                                tint = colors.primary,
-                            )
+                            Box(
+                                Modifier
+                                    .size(32.dp)
+                                    .clip(SquircleShape(10.dp))
+                                    .background(colors.accentSoft),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_download_mod),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp),
+                                    tint = colors.accent,
+                                )
+                            }
                             Text(
                                 stringResource(R.string.pack_export),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = type.titleSmall,
+                                color = colors.textPrimary,
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -476,7 +606,8 @@ internal fun VersionsPage(
                             Icon(
                                 painterResource(R.drawable.ic_next),
                                 contentDescription = null,
-                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                                tint = colors.textTertiary,
                             )
                         }
                     }
@@ -490,18 +621,24 @@ internal fun VersionsPage(
             onDismissRequest = { showRename = false },
             title = { Text(stringResource(R.string.rename_version)) },
             text = {
-                OutlinedTextField(
-                    value = editedName,
-                    onValueChange = { editedName = it },
-                    label = { Text(stringResource(R.string.version_name)) },
-                    singleLine = true,
-                    enabled = dialogCanModify,
-                    isError = nameError != null,
-                    supportingText = { Text(stringResource(nameError ?: R.string.version_name_hint)) },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextField(
+                        value = editedName,
+                        onValueChange = { editedName = it },
+                        label = stringResource(R.string.version_name),
+                        singleLine = true,
+                        enabled = dialogCanModify,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        stringResource(nameError ?: R.string.version_name_hint),
+                        style = type.bodySmall,
+                        color = if (nameError != null) colors.danger else colors.textSecondary,
+                    )
+                }
             },
             confirmButton = {
-                TextButton(
+                AnmicanButton(
                     enabled = dialogCanModify && editedName != activeName && nameError == null,
                     onClick = {
                         vm.renameVersion(activeTarget, editedName) { renamed ->
@@ -511,7 +648,12 @@ internal fun VersionsPage(
                     },
                 ) { Text(stringResource(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = { showRename = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                AnmicanTextButton(
+                    onClick = { showRename = false },
+                    contentColor = colors.textSecondary,
+                ) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
     if (showDelete && activeTarget != null) {
@@ -523,13 +665,16 @@ internal fun VersionsPage(
                     Text(stringResource(R.string.delete_version_warning, activeName))
                     Text(
                         activeTarget.directory.toString(),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = type.bodySmall,
+                        color = colors.textTertiary,
                     )
                 }
             },
             confirmButton = {
-                TextButton(
+                AnmicanButton(
                     enabled = dialogCanModify,
+                    containerColor = colors.danger,
+                    contentColor = colors.onDanger,
                     onClick = {
                         showDelete = false
                         val deletedId = activeTarget.id
@@ -539,10 +684,14 @@ internal fun VersionsPage(
                             }
                         }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { showDelete = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                AnmicanTextButton(
+                    onClick = { showDelete = false },
+                    contentColor = colors.textSecondary,
+                ) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
     if (showExport && activeTarget != null) {
@@ -558,28 +707,36 @@ private fun VersionTile(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Surface(
+    val colors = AnmicanTheme.colors
+    AnmicanTactileCard(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        weight = PressWeight.Card,
+        contentPadding = PaddingValues(16.dp),
     ) {
         Column(
-            Modifier
-                .fillMaxSize()
-                .padding(18.dp),
+            Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(
-                painterResource(icon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(26.dp),
-            )
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(SquircleShape(12.dp))
+                    .background(colors.accentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Text(
                 stringResource(label),
                 style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -594,86 +751,82 @@ private fun VersionListCard(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        border = if (focused) {
-            BorderStroke(2.dp, colors.primary)
-        } else {
-            BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.25f))
-        },
+    val colors = AnmicanTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val borderColor by animateColorAsState(
+        if (focused) colors.accent else colors.border,
+        tween(160),
+        label = "versionListBorder",
+    )
+    val shape = AnmicanShapes.Control
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(68.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .tactilePress(interactionSource, weight = PressWeight.Card)
+            .clip(shape)
+            .border(if (focused) 2.dp else 0.75.dp, borderColor, shape)
             .selectable(
                 selected = focused,
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 role = Role.RadioButton,
                 onClick = onClick,
             ),
     ) {
-        Box(Modifier.fillMaxSize()) {
-            Landscape(
-                version.id,
-                rememberLandscapeImage(version),
-                Modifier.fillMaxSize(),
-            )
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Color.Black.copy(alpha = 0.72f),
-                            0.65f to Color.Black.copy(alpha = 0.45f),
-                            1f to Color.Black.copy(alpha = 0.26f),
-                        ),
+        Landscape(version.id, rememberLandscapeImage(version), Modifier.fillMaxSize())
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = 0.74f),
+                        0.65f to Color.Black.copy(alpha = 0.44f),
+                        1f to Color.Black.copy(alpha = 0.24f),
                     ),
-            )
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                VersionIcon(
-                    version.loaderName ?: if (version.launchable) null else "unknown",
-                    28.dp,
+                ),
+        )
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            VersionIcon(version.loaderName ?: if (version.launchable) null else "unknown", 28.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    version.id,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        version.id,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        version.subtitle(),
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (active) {
-                    Icon(
-                        painterResource(R.drawable.ic_check),
-                        contentDescription = stringResource(R.string.selected_version),
-                        tint = colors.onPrimary,
-                        modifier = Modifier.size(22.dp).background(colors.primary, CircleShape).padding(3.dp),
-                    )
-                } else if (!version.launchable) {
-                    Icon(
-                        painterResource(R.drawable.ic_warning),
-                        contentDescription = null,
-                        tint = colors.errorContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                Text(
+                    version.subtitle(),
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (active) {
+                Icon(
+                    painterResource(R.drawable.ic_check),
+                    contentDescription = stringResource(R.string.selected_version),
+                    tint = colors.onAccent,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .background(colors.accent, CircleShape)
+                        .padding(3.dp),
+                )
+            } else if (!version.launchable) {
+                Icon(
+                    painterResource(R.drawable.ic_warning),
+                    contentDescription = null,
+                    tint = colors.dangerSoft,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
@@ -686,6 +839,7 @@ internal fun InstanceSettingsPanel(
 ) {
     val navigator = LocalNavigator.current
     val app = LocalContext.current.applicationContext as AnmicanApplication
+    val colors = AnmicanTheme.colors
     val scope = rememberCoroutineScope()
     fun save(rescan: Boolean = false, change: (InstanceSettingsData) -> InstanceSettingsData) {
         scope.launch {
@@ -735,7 +889,7 @@ internal fun InstanceSettingsPanel(
         if (setting?.isFailure == true) {
             Text(
                 stringResource(R.string.cannot_read_instance_settings),
-                color = MaterialTheme.colorScheme.error,
+                color = colors.danger,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -747,7 +901,7 @@ internal fun InstanceSettingsPanel(
             text = { Text(stringResource(R.string.touch_passthrough_hint)) },
             dismissButton = if (instance.loader != null) {
                 {
-                    TextButton(
+                    AnmicanTextButton(
                         enabled = enabled,
                         onClick = {
                             showTouchPassthroughInfo = false
@@ -759,7 +913,7 @@ internal fun InstanceSettingsPanel(
                 }
             } else null,
             confirmButton = {
-                TextButton(onClick = { showTouchPassthroughInfo = false }) {
+                AnmicanButton(onClick = { showTouchPassthroughInfo = false }, primary = false) {
                     Text(stringResource(R.string.close))
                 }
             },
@@ -771,7 +925,7 @@ internal fun InstanceSettingsPanel(
             title = { Text(stringResource(R.string.game_bridge)) },
             text = { Text(stringResource(R.string.game_bridge_hint)) },
             confirmButton = {
-                TextButton(onClick = { showGameBridgeInfo = false }) {
+                AnmicanButton(onClick = { showGameBridgeInfo = false }, primary = false) {
                     Text(stringResource(R.string.close))
                 }
             },
@@ -787,19 +941,28 @@ private fun InstanceSwitch(
     onChange: (Boolean) -> Unit,
     onInfo: (() -> Unit)? = null,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val colors = AnmicanTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row(
             Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall)
+            Text(
+                label,
+                Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.textPrimary,
+            )
             if (onInfo != null) {
-                IconButton(onClick = onInfo, modifier = Modifier.size(36.dp)) {
+                AnmicanIconButton(onClick = onInfo, size = 32.dp, contentColor = colors.textSecondary) {
                     Icon(
                         painterResource(R.drawable.ic_info),
                         contentDescription = stringResource(R.string.details),
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(17.dp),
                     )
                 }
             }

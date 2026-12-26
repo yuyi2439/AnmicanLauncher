@@ -11,24 +11,30 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import org.anmican.launcher.R
 import org.anmican.launcher.components.jre.JreComponentManager
 import org.anmican.launcher.components.jre.JreSource
 import org.anmican.launcher.ui.LauncherViewModel
 import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.theme.AnmicanTheme
+import top.yukonga.miuix.kmp.basic.TextField
 
 @Composable
 internal fun rememberJreImporter(vm: LauncherViewModel, busy: Boolean): () -> Unit {
@@ -54,18 +60,19 @@ internal fun rememberJreImporter(vm: LauncherViewModel, busy: Boolean): () -> Un
             onDismissRequest = { importUri = null },
             title = { Text(stringResource(R.string.import_jre)) },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.jre_import_hint))
-                    OutlinedTextField(
-                        importName,
-                        { importName = it },
-                        label = { Text(stringResource(R.string.name)) },
+                    TextField(
+                        value = importName,
+                        onValueChange = { importName = it },
+                        label = stringResource(R.string.name),
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             },
             confirmButton = {
-                TextButton(
+                AnmicanButton(
                     enabled = importName.isNotBlank() && importName.length <= 160 && !busy,
                     onClick = {
                         vm.importJre(Uri.parse(uri), importName)
@@ -73,7 +80,12 @@ internal fun rememberJreImporter(vm: LauncherViewModel, busy: Boolean): () -> Un
                     },
                 ) { Text(stringResource(R.string.import_label)) }
             },
-            dismissButton = { TextButton(onClick = { importUri = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                AnmicanTextButton(
+                    onClick = { importUri = null },
+                    contentColor = AnmicanTheme.colors.textSecondary,
+                ) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
     return { picker.launch(arrayOf("*/*")) }

@@ -17,8 +17,6 @@ import org.anmican.launcher.ui.Destination
 import org.anmican.launcher.ui.LauncherViewModel
 
 internal sealed interface SettingsRoute : Destination {
-    override val primaryDestination get() = Overview
-
     @Serializable
     data object Overview : SettingsRoute
 

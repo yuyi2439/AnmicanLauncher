@@ -20,14 +20,12 @@ import kotlinx.serialization.serializer
 import org.anmican.launcher.tasks.TaskId
 import org.anmican.launcher.ui.home.HomeRoute
 import org.anmican.launcher.ui.home.homeRouteSerializers
+import org.anmican.launcher.ui.settings.SettingsRoute
 import org.anmican.launcher.ui.settings.settingsRouteSerializers
 import org.anmican.launcher.ui.versions.VersionRoute
 import org.anmican.launcher.ui.versions.versionRouteSerializers
 
-internal interface Destination : NavKey {
-    val primaryDestination: Destination
-    val secondary get() = this != primaryDestination
-}
+internal interface Destination : NavKey
 
 internal val launcherRouteSerializers = SerializersModule {
     include(homeRouteSerializers)
@@ -52,20 +50,17 @@ internal fun NavBackStack<Destination>.openPage(destination: Destination) {
     if (last() != destination) add(destination)
 }
 
-internal fun NavBackStack<Destination>.selectPrimaryPage(page: LauncherPages) {
-    val destination = page.destination
+/**
+ * 打开全局设置页；若返回栈中已有 [SettingsRoute.Overview]，将其移至栈顶，
+ * 避免重复压栈并保证返回时回到打开设置前的调用页。
+ */
+internal fun NavBackStack<Destination>.openSettings() {
     Snapshot.withMutableSnapshot {
-        val existing = indexOfLast { it == destination }
-        when {
-            existing < 0 -> add(destination)
-            // Opening a different section from a detail page must preserve the caller,
-            // even when the user visited that section earlier.
-            existing > 0 && last().secondary && last().primaryDestination != destination -> {
-                removeAt(existing)
-                add(destination)
-            }
-            else -> while (lastIndex > existing) removeAt(lastIndex)
-        }
+        val target = SettingsRoute.Overview
+        if (last() == target) return@withMutableSnapshot
+        val existing = indexOfLast { it == target }
+        if (existing >= 0) removeAt(existing)
+        add(target)
     }
 }
 
@@ -99,9 +94,9 @@ internal class LauncherNavigator(
         stack.openPage(destination)
     }
 
-    fun selectPrimaryPage(page: LauncherPages) {
+    fun openSettings() {
         taskDismissPop.value = false
-        stack.selectPrimaryPage(page)
+        stack.openSettings()
     }
 
     fun openTasks(taskId: TaskId? = null) {

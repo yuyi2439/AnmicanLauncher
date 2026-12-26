@@ -12,14 +12,17 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -127,22 +130,23 @@ internal fun Modifier.taskOrigin(handle: TaskOriginHandle): Modifier =
 
 @Composable
 internal fun TaskIconView(icon: TaskIcon, size: Dp) {
+    val colors = AnmicanTheme.colors
     when (icon) {
         is TaskIcon.Version -> VersionIcon(icon.loaderName, size)
         is TaskIcon.Mod -> ModIcon(icon.title, icon.iconUrl, size = size)
-        is TaskIcon.Drawable -> Surface(
-            modifier = Modifier.size(size),
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        is TaskIcon.Drawable -> Box(
+            modifier = Modifier
+                .size(size)
+                .clip(AnmicanShapes.Small)
+                .background(colors.accentSoft),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painterResource(icon.resId),
-                    contentDescription = null,
-                    modifier = Modifier.size(size * 0.62f),
-                )
-            }
+            Icon(
+                painterResource(icon.resId),
+                contentDescription = null,
+                modifier = Modifier.size(size * 0.58f),
+                tint = colors.accent,
+            )
         }
     }
 }
@@ -184,10 +188,7 @@ internal fun TaskFlightOverlay(controller: TaskFlightController) {
                     1.14f - ((t - 0.4f) / 0.6f) * 0.59f
                 }
                 val alpha = if (t > 0.88f) ((1f - t) / 0.12f).coerceIn(0f, 1f) else 1f
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 6.dp,
+                Box(
                     modifier = Modifier
                         .size(40.dp)
                         .graphicsLayer {
@@ -196,11 +197,13 @@ internal fun TaskFlightOverlay(controller: TaskFlightController) {
                             scaleX = scale
                             scaleY = scale
                             this.alpha = alpha
-                        },
+                        }
+                        .clip(CircleShape)
+                        .background(AnmicanTheme.colors.surface)
+                        .border(0.75.dp, AnmicanTheme.colors.borderStrong, CircleShape),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        TaskIconView(flight.icon, 28.dp)
-                    }
+                    TaskIconView(flight.icon, 26.dp)
                 }
             }
         }

@@ -9,12 +9,11 @@ package org.anmican.launcher.ui.versions
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -25,9 +24,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.anmican.launcher.R
 import org.anmican.launcher.ui.PageHeader
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.version.mods.Mcmod
 import org.anmican.launcher.version.mods.McmodEntry
 import org.anmican.launcher.version.mods.ModrinthProject
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 
 @Composable
 internal fun rememberMcmodEntry(project: ModrinthProject): McmodEntry? {
@@ -52,10 +54,23 @@ internal fun ModWebsiteLinks(project: ModrinthProject, entry: McmodEntry?) {
         }
     }
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = { open(project.url) }) { Text(stringResource(R.string.mod_open_modrinth)) }
-        TextButton(onClick = { open(entry?.url ?: Mcmod.searchUrl(project.title)) }) {
-            Text(stringResource(if (entry == null) R.string.mod_search_mcmod else R.string.mod_open_mcmod))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AnmicanButton(
+            onClick = { open(project.url) },
+            primary = false,
+            minHeight = 34.dp,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        ) { Text(stringResource(R.string.mod_open_modrinth), style = MaterialTheme.typography.labelLarge) }
+        AnmicanButton(
+            onClick = { open(entry?.url ?: Mcmod.searchUrl(project.title)) },
+            primary = false,
+            minHeight = 34.dp,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Text(
+                stringResource(if (entry == null) R.string.mod_search_mcmod else R.string.mod_open_mcmod),
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
@@ -63,16 +78,25 @@ internal fun ModWebsiteLinks(project: ModrinthProject, entry: McmodEntry?) {
 @Composable
 internal fun ModPageHeader(title: String, actions: @Composable RowScope.() -> Unit = {}) {
     PageHeader(back = true, minWidth = 160) {
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+            color = AnmicanTheme.colors.textPrimary,
+            maxLines = 1,
+        )
         actions()
     }
 }
 
 @Composable
 internal fun ModPageStatus(busy: String?, error: String?) {
+    val colors = AnmicanTheme.colors
     if (busy != null) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text(busy, style = MaterialTheme.typography.bodySmall)
+        Text(busy, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
     }
-    if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+    if (error != null) {
+        Text(error, color = colors.danger, style = MaterialTheme.typography.bodyMedium)
+    }
 }

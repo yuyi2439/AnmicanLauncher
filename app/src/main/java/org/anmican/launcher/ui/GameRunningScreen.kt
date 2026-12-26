@@ -14,6 +14,7 @@ import android.view.WindowInsets
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,13 +22,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,17 +36,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import org.anmican.launcher.R
 import org.anmican.launcher.game.LauncherRunState
 import org.anmican.launcher.settings.LandscapeImage
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanCard
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.components.AnmicanTextButton
 import org.anmican.launcher.ui.home.formatResourceIssueSummary
 import org.anmican.launcher.ui.landscape.rememberLandscapeImage
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.version.GameInstance
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun GameRunningScreen(
@@ -110,7 +115,7 @@ internal fun GameRunningScreen(
         loaderLabel = instance?.loader?.label,
         hasVersion = instance != null,
         image = if (instance == null && !instanceDataReady) LandscapeImage.LoadingSettings
-            else rememberLandscapeImage(instance),
+        else rememberLandscapeImage(instance),
         windowInsets = windowInsets,
         status = progress ?: if (canTapToResume) stringResource(R.string.game_running_tap_to_return) else null,
         showProgress = progress != null,
@@ -145,10 +150,10 @@ internal fun GameRunResultDialog(
     onDismiss: () -> Unit,
     onRepairInstance: (String) -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     when (state) {
         is LauncherRunState.LaunchFailed -> {
-            val colors = MaterialTheme.colorScheme
-            val type = MaterialTheme.typography
             when (val error = state.error) {
                 is LaunchError.ResourceVerification -> SceneAlertDialog(
                     properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -162,11 +167,12 @@ internal fun GameRunResultDialog(
                             Text(
                                 text = error.summary,
                                 style = type.titleSmall,
+                                color = colors.textPrimary,
                             )
                             Text(
                                 text = formatResourceIssueSummary(error.issues),
                                 style = type.bodySmall,
-                                color = colors.onSurfaceVariant,
+                                color = colors.textSecondary,
                             )
                             LazyColumn(
                                 modifier = Modifier
@@ -178,38 +184,33 @@ internal fun GameRunResultDialog(
                                     error.issues,
                                     key = { index, issue -> "$index:${issue.path}" },
                                 ) { _, issue ->
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = colors.surfaceContainerLow,
+                                    AnmicanCard(
+                                        shape = AnmicanShapes.Control,
+                                        color = colors.background,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                     ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            Text(
-                                                text = issue.displayName,
-                                                style = type.bodyMedium,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = "${stringResource(issue.category.labelRes)} · ${issue.reason}",
-                                                style = type.bodySmall,
-                                                color = colors.error,
-                                            )
-                                            val pathText = issue.path.toString().replace('\\', '/')
-                                            if (pathText != issue.displayName) {
-                                                SelectionContainer {
-                                                    Text(
-                                                        text = pathText,
-                                                        style = type.bodySmall,
-                                                        color = colors.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                }
+                                        Text(
+                                            text = issue.displayName,
+                                            style = type.bodyMedium,
+                                            color = colors.textPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${stringResource(issue.category.labelRes)} · ${issue.reason}",
+                                            style = type.bodySmall,
+                                            color = colors.danger,
+                                        )
+                                        val pathText = issue.path.toString().replace('\\', '/')
+                                        if (pathText != issue.displayName) {
+                                            SelectionContainer {
+                                                Text(
+                                                    text = pathText,
+                                                    style = type.bodySmall,
+                                                    color = colors.textSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
                                             }
                                         }
                                     }
@@ -218,12 +219,12 @@ internal fun GameRunResultDialog(
                         }
                     },
                     confirmButton = {
-                        TextButton(onClick = { onRepairInstance(state.instanceId) }) {
+                        AnmicanButton(onClick = { onRepairInstance(state.instanceId) }) {
                             Text(stringResource(R.string.repair_version))
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = onDismiss) {
+                        AnmicanTextButton(onClick = onDismiss, contentColor = colors.textSecondary) {
                             Text(stringResource(R.string.close))
                         }
                     },
@@ -237,19 +238,26 @@ internal fun GameRunResultDialog(
                     onDismissRequest = onDismiss,
                     title = { Text(error.summary) },
                     text = {
-                        SelectionContainer {
-                            Text(
-                                text = stringResource(R.string.native_library_mismatch) +
-                                    error.requirements.joinToString("\n"),
-                                modifier = Modifier
-                                    .heightIn(max = 220.dp)
-                                    .verticalScroll(rememberScrollState()),
-                                style = type.bodyMedium,
-                            )
+                        AnmicanCard(
+                            shape = AnmicanShapes.Control,
+                            color = colors.background,
+                            contentPadding = PaddingValues(12.dp),
+                        ) {
+                            SelectionContainer {
+                                Text(
+                                    text = stringResource(R.string.native_library_mismatch) +
+                                        error.requirements.joinToString("\n"),
+                                    modifier = Modifier
+                                        .heightIn(max = 220.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                    style = type.bodySmall.copy(fontFamily = FontFamily.Monospace, lineHeight = 18.sp),
+                                    color = colors.textPrimary,
+                                )
+                            }
                         }
                     },
                     confirmButton = {
-                        TextButton(onClick = onDismiss) {
+                        AnmicanButton(onClick = onDismiss, primary = false) {
                             Text(stringResource(R.string.close))
                         }
                     },
@@ -263,18 +271,25 @@ internal fun GameRunResultDialog(
                     onDismissRequest = onDismiss,
                     title = { Text(stringResource(R.string.launch_failed)) },
                     text = {
-                        SelectionContainer {
-                            Text(
-                                text = error.detail,
-                                modifier = Modifier
-                                    .heightIn(max = 240.dp)
-                                    .verticalScroll(rememberScrollState()),
-                                style = type.bodyMedium,
-                            )
+                        AnmicanCard(
+                            shape = AnmicanShapes.Control,
+                            color = colors.background,
+                            contentPadding = PaddingValues(12.dp),
+                        ) {
+                            SelectionContainer {
+                                Text(
+                                    text = error.detail,
+                                    modifier = Modifier
+                                        .heightIn(max = 240.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                    style = type.bodySmall.copy(fontFamily = FontFamily.Monospace, lineHeight = 18.sp),
+                                    color = colors.textPrimary,
+                                )
+                            }
                         }
                     },
                     confirmButton = {
-                        TextButton(onClick = onDismiss) {
+                        AnmicanButton(onClick = onDismiss, primary = false) {
                             Text(stringResource(R.string.close))
                         }
                     },
@@ -283,8 +298,6 @@ internal fun GameRunResultDialog(
         }
 
         is LauncherRunState.ExitedAbnormally -> {
-            val colors = MaterialTheme.colorScheme
-            val type = MaterialTheme.typography
             val detail = state.detail?.trim()?.takeIf { it.isNotEmpty() }
             val context = LocalContext.current
             SceneAlertDialog(
@@ -300,23 +313,34 @@ internal fun GameRunResultDialog(
                             Text(
                                 text = state.instanceId,
                                 style = type.labelLarge,
-                                color = colors.onSurfaceVariant,
+                                color = colors.textSecondary,
                             )
                         }
                         Text(
                             text = state.summary,
                             style = type.bodyMedium,
+                            color = colors.textPrimary,
                         )
                         if (detail != null) {
-                            SelectionContainer {
-                                Text(
-                                    text = detail,
-                                    modifier = Modifier
-                                        .heightIn(max = 200.dp)
-                                        .verticalScroll(rememberScrollState()),
-                                    style = type.bodySmall,
-                                    color = colors.onSurfaceVariant,
-                                )
+                            AnmicanCard(
+                                shape = AnmicanShapes.Control,
+                                color = colors.background,
+                                contentPadding = PaddingValues(10.dp),
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        text = detail,
+                                        modifier = Modifier
+                                            .heightIn(max = 200.dp)
+                                            .verticalScroll(rememberScrollState()),
+                                        style = type.bodySmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.sp,
+                                        ),
+                                        color = colors.textSecondary,
+                                    )
+                                }
                             }
                         }
                     }
@@ -324,7 +348,7 @@ internal fun GameRunResultDialog(
                 dismissButton = {
                     if (detail != null) {
                         val label = stringResource(R.string.copy_game_exit_details)
-                        TextButton(onClick = {
+                        AnmicanTextButton(onClick = {
                             val clip = ClipData.newPlainText(label, detail)
                             clip.description.extras = PersistableBundle().apply {
                                 putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
@@ -334,7 +358,7 @@ internal fun GameRunResultDialog(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = onDismiss) {
+                    AnmicanButton(onClick = onDismiss, primary = false) {
                         Text(stringResource(R.string.close))
                     }
                 },

@@ -87,7 +87,10 @@ import org.anmican.launcher.ui.landscape.LocalSelectedLandscape
 import org.anmican.launcher.ui.landscape.SelectedLandscape
 import org.anmican.launcher.ui.landscape.rememberLandscapeImage
 import org.anmican.launcher.ui.settings.GamePaddingCalibration
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanTextButton
 import org.anmican.launcher.ui.theme.AnmicanLauncherTheme
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.utils.SidePadding
 import org.anmican.launcher.utils.pixelsFor
 import kotlin.time.Duration.Companion.milliseconds
@@ -164,15 +167,15 @@ class MainActivity : ComponentActivity() {
                     sceneTransition.isRunning) &&
                     (sceneTransition.currentState == LauncherScene.LaunchCurtain ||
                         sceneTransition.targetState == LauncherScene.LaunchCurtain || launchPresentation != null)
-                val colors = MaterialTheme.colorScheme
+                val colors = AnmicanTheme.colors
                 val buttonColor = sceneTransition.animateColor(
                     transitionSpec = { tween(LAUNCH_TRANSITION_MS, easing = LaunchEasing) },
                     label = "launch-button-surface",
-                ) { if (it == LauncherScene.LaunchCurtain) colors.error else colors.primary }
+                ) { if (it == LauncherScene.LaunchCurtain) colors.danger else colors.accent }
                 val buttonContentColor = sceneTransition.animateColor(
                     transitionSpec = { tween(LAUNCH_TRANSITION_MS, easing = LaunchEasing) },
                     label = "launch-button-content",
-                ) { if (it == LauncherScene.LaunchCurtain) colors.onError else colors.onPrimary }
+                ) { if (it == LauncherScene.LaunchCurtain) colors.onDanger else colors.onAccent }
                 val buttonRadius = sceneTransition.animateDp(
                     transitionSpec = { tween(LAUNCH_TRANSITION_MS, easing = LaunchEasing) },
                     label = "launch-button-radius",
@@ -237,7 +240,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                Surface(Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize(), color = AnmicanTheme.colors.background) {
                     SharedTransitionLayout(Modifier.fillMaxSize()) {
                         val sharedScope = this
                         val opening = (launcherState.runState as? LauncherRunState.Preparing)
@@ -505,15 +508,17 @@ private fun LauncherImportDialogs(launcherVm: LauncherViewModel) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    prompt.respond(
-                        risk,
-                        true
-                    )
-                }) { Text(stringResource(R.string.accept_risk_and_import)) }
+                AnmicanButton(
+                    onClick = { prompt.respond(risk, true) },
+                    containerColor = AnmicanTheme.colors.danger,
+                    contentColor = AnmicanTheme.colors.onDanger,
+                ) { Text(stringResource(R.string.accept_risk_and_import)) }
             },
             dismissButton = {
-                TextButton(onClick = { prompt.respond(risk, false) }) { Text(stringResource(R.string.cancel)) }
+                AnmicanTextButton(
+                    onClick = { prompt.respond(risk, false) },
+                    contentColor = AnmicanTheme.colors.textSecondary,
+                ) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

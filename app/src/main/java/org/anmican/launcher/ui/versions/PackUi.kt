@@ -11,6 +11,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -36,14 +40,9 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +61,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,11 +76,19 @@ import org.anmican.launcher.AnmicanApplication
 import org.anmican.launcher.R
 import org.anmican.launcher.tasks.TaskIcon
 import org.anmican.launcher.ui.LocalNavigator
-import org.anmican.launcher.ui.Panel
 import org.anmican.launcher.ui.RefreshIconButton
 import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.components.AnmicanBadge
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanCard
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.components.AnmicanTactileCard
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.components.PressWeight
 import org.anmican.launcher.ui.tasks.rememberTaskOrigin
 import org.anmican.launcher.ui.tasks.taskOrigin
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.version.GameInstance
 import org.anmican.launcher.version.InstanceDirectorySnapshot
 import org.anmican.launcher.version.PackSource
@@ -94,6 +102,8 @@ import org.anmican.launcher.version.mods.ModSearchPage
 import org.anmican.launcher.version.mods.ModVersion
 import org.anmican.launcher.version.mods.Modrinth
 import org.anmican.launcher.version.mods.PackQuery
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.TextField
 
 private val illegalNameChars = Regex("""[\\/:*?"<>|]""")
 
@@ -108,15 +118,21 @@ internal fun ImportPackButton(
 ) {
     var uri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val picker = rememberLauncherForActivityResult(OpenDocument()) { uri = it }
-    TextButton(enabled = enabled, onClick = { picker.launch(arrayOf("*/*")) }) {
+    AnmicanButton(
+        onClick = { picker.launch(arrayOf("*/*")) },
+        enabled = enabled,
+        primary = false,
+        minHeight = 36.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    ) {
         Icon(
             painterResource(R.drawable.ic_import),
             contentDescription = null,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
         Text(
             stringResource(R.string.pack_import),
-            modifier = Modifier.padding(start = 4.dp),
+            style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
         )
     }
@@ -143,6 +159,8 @@ internal fun PackConfirmDialog(
 ) {
     val app = LocalContext.current.applicationContext as AnmicanApplication
     val navigator = LocalNavigator.current
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     val origin = rememberTaskOrigin()
     var name by rememberSaveable(initialName) { mutableStateOf(initialName) }
     var includeOptional by rememberSaveable { mutableStateOf(true) }
@@ -160,53 +178,55 @@ internal fun PackConfirmDialog(
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedTextField(
+                TextField(
                     value = name,
                     onValueChange = {
                         name = it
                         busy = false
                     },
                     singleLine = true,
-                    label = { Text(stringResource(R.string.instance_name)) },
-                    isError = snapshotReady && name.isNotEmpty() && nameError != null,
-                    supportingText = if (nameError != null && (name.isNotEmpty() || !snapshotReady)) {
-                        { Text(stringResource(nameError)) }
-                    } else {
-                        null
-                    },
-                    shape = RoundedCornerShape(12.dp),
+                    label = stringResource(R.string.instance_name),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (nameError != null && (name.isNotEmpty() || !snapshotReady)) {
+                    Text(
+                        stringResource(nameError),
+                        style = type.bodySmall,
+                        color = if (snapshotReady) colors.danger else colors.textSecondary,
+                    )
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(AnmicanShapes.Small)
                         .clickable { includeOptional = !includeOptional }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Checkbox(
-                        checked = includeOptional,
-                        onCheckedChange = { includeOptional = it },
+                        state = if (includeOptional) ToggleableState.On else ToggleableState.Off,
+                        onClick = { includeOptional = !includeOptional },
                     )
                     Text(
                         stringResource(R.string.pack_include_optional),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = type.bodyMedium,
+                        color = colors.textPrimary,
                     )
                 }
                 if (busy) {
                     Text(
                         stringResource(R.string.pack_busy),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.danger,
+                        style = type.bodySmall,
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            AnmicanButton(
                 enabled = snapshotReady && nameError == null,
                 modifier = Modifier.taskOrigin(origin),
                 onClick = {
@@ -221,7 +241,9 @@ internal fun PackConfirmDialog(
             ) { Text(stringResource(R.string.install)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            AnmicanTextButton(onClick = onDismiss, contentColor = colors.textSecondary) {
+                Text(stringResource(R.string.cancel))
+            }
         },
     )
 }
@@ -232,6 +254,7 @@ internal fun PackBrowser(
     snapshotReady: Boolean,
 ) {
     val focus = LocalFocusManager.current
+    val colors = AnmicanTheme.colors
     val queryState = rememberTextFieldState()
     var submitted by rememberSaveable { mutableStateOf("") }
     var offset by rememberSaveable { mutableIntStateOf(0) }
@@ -278,9 +301,11 @@ internal fun PackBrowser(
         submitSearch()
     }
 
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PackListPane(
-            modifier = Modifier.weight(0.95f).fillMaxHeight(),
+            modifier = Modifier
+                .weight(0.95f)
+                .fillMaxHeight(),
             queryState = queryState,
             onSearch = ::submitSearch,
             onClear = ::clearSearch,
@@ -298,21 +323,23 @@ internal fun PackBrowser(
             selectedId = selected?.id,
             onSelect = { selected = it },
         )
-        Surface(
-            modifier = Modifier.weight(1.05f).fillMaxHeight(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        AnmicanCard(
+            modifier = Modifier
+                .weight(1.05f)
+                .fillMaxHeight(),
         ) {
             val current = selected
             if (current == null) {
                 Box(
-                    Modifier.fillMaxSize().padding(16.dp),
+                    Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         stringResource(R.string.pack_select_hint),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSecondary,
                     )
                 }
             } else {
@@ -344,6 +371,8 @@ private fun PackListPane(
     selectedId: String?,
     onSelect: (ModProject) -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     LazyColumn(
         modifier = modifier,
         state = listState,
@@ -352,62 +381,59 @@ private fun PackListPane(
     ) {
         item(key = "search") {
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Surface(
-                    modifier = Modifier.weight(1f).height(40.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(AnmicanShapes.Small)
+                        .background(colors.surface)
+                        .border(0.75.dp, colors.border, AnmicanShapes.Small)
+                        .padding(start = 10.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
-                        Modifier.fillMaxSize().padding(start = 10.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_search_mod),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        BasicTextField(
-                            state = queryState,
-                            modifier = Modifier.weight(1f),
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            onKeyboardAction = { onSearch() },
-                            decorator = { innerTextField ->
-                                Box(contentAlignment = Alignment.CenterStart) {
-                                    if (queryState.text.isEmpty()) {
-                                        Text(
-                                            stringResource(R.string.pack_search),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    innerTextField()
+                    Icon(
+                        painterResource(R.drawable.ic_search_mod),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = colors.textTertiary,
+                    )
+                    BasicTextField(
+                        state = queryState,
+                        modifier = Modifier.weight(1f),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = type.bodyMedium.copy(color = colors.textPrimary),
+                        cursorBrush = SolidColor(colors.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        onKeyboardAction = { onSearch() },
+                        decorator = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (queryState.text.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.pack_search),
+                                        style = type.bodySmall,
+                                        color = colors.textTertiary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                            },
-                        )
-                        if (queryState.text.isNotEmpty()) {
-                            IconButton(
-                                onClick = onClear,
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.ic_close),
-                                    contentDescription = stringResource(R.string.mod_clear),
-                                    modifier = Modifier.size(16.dp),
-                                )
+                                innerTextField()
                             }
+                        },
+                    )
+                    if (queryState.text.isNotEmpty()) {
+                        AnmicanIconButton(onClick = onClear, size = 28.dp, contentColor = colors.textSecondary) {
+                            Icon(
+                                painterResource(R.drawable.ic_close),
+                                contentDescription = stringResource(R.string.mod_clear),
+                                modifier = Modifier.size(15.dp),
+                            )
                         }
                     }
                 }
@@ -415,8 +441,7 @@ private fun PackListPane(
                     refreshing = loading,
                     onClick = onRefresh,
                     contentDescription = stringResource(R.string.mod_refresh),
-                    modifier = Modifier.size(38.dp),
-                    iconSize = 20.dp,
+                    tonal = true,
                 )
             }
         }
@@ -426,52 +451,48 @@ private fun PackListPane(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onRefresh) { Text(stringResource(R.string.pack_retry)) }
+                    Text(error, color = colors.danger, style = type.bodySmall, modifier = Modifier.weight(1f))
+                    AnmicanTextButton(onClick = onRefresh) { Text(stringResource(R.string.pack_retry)) }
                 }
             }
         }
         if (results == null) {
             if (error == null) {
                 item(key = "searching") {
-                    Text(
-                        stringResource(R.string.pack_searching),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(stringResource(R.string.pack_searching), style = type.bodySmall, color = colors.textSecondary)
                 }
             }
             return@LazyColumn
         }
         if (results.hits.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    stringResource(R.string.pack_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(stringResource(R.string.pack_empty), style = type.bodyMedium, color = colors.textSecondary)
             }
         }
         items(results.hits, key = { it.id }) { hit ->
             val isSelected = hit.id == selectedId
             val entry = Mcmod.cached(hit.id)
             val description = translations[hit.id] ?: McimTranslate.cached(hit.id) ?: hit.description
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .clickable { onSelect(hit) },
+            val bg by animateColorAsState(
+                if (isSelected) colors.surfaceSelected else colors.surface,
+                tween(150),
+                label = "packItemBg",
+            )
+            val borderColor by animateColorAsState(
+                if (isSelected) colors.accent.copy(alpha = 0.35f) else colors.border,
+                tween(150),
+                label = "packItemBorder",
+            )
+            AnmicanTactileCard(
+                onClick = { onSelect(hit) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = AnmicanShapes.Control,
+                color = bg,
+                border = BorderStroke(if (isSelected) 1.dp else 0.75.dp, borderColor),
+                weight = PressWeight.Card,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
             ) {
                 Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -480,8 +501,8 @@ private fun PackListPane(
                         ModTitle(hit.title, entry?.title)
                         Text(
                             description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = type.bodySmall,
+                            color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -492,14 +513,18 @@ private fun PackListPane(
         if (offset > 0 || offset + results.hits.size < results.total) {
             item(key = "pagination") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(
+                    AnmicanButton(
                         enabled = offset > 0,
+                        primary = false,
+                        minHeight = 34.dp,
                         onClick = { onOffsetChange((offset - Modrinth.pageSize).coerceAtLeast(0)) },
-                    ) { Text(stringResource(R.string.mod_page_previous)) }
-                    TextButton(
+                    ) { Text(stringResource(R.string.mod_page_previous), style = type.labelLarge) }
+                    AnmicanButton(
                         enabled = results.hits.isNotEmpty() && offset + results.hits.size < results.total,
+                        primary = false,
+                        minHeight = 34.dp,
                         onClick = { onOffsetChange(offset + Modrinth.pageSize) },
-                    ) { Text(stringResource(R.string.mod_page_next)) }
+                    ) { Text(stringResource(R.string.mod_page_next), style = type.labelLarge) }
                 }
             }
         }
@@ -516,6 +541,8 @@ private fun PackDetailPane(
     key(project.id) {
         val uriHandler = LocalUriHandler.current
         val context = LocalContext.current
+        val colors = AnmicanTheme.colors
+        val type = MaterialTheme.typography
         val openFailed = stringResource(R.string.mod_cannot_open_webpage)
         var translated by remember { mutableStateOf(initialTranslation) }
         var versions by remember { mutableStateOf<List<ModVersion>?>(null) }
@@ -566,36 +593,30 @@ private fun PackDetailPane(
                 ) {
                     Text(
                         project.author,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = type.titleSmall,
+                        color = colors.accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
-                        onClick = ::openModrinthPage,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    ) { Text(stringResource(R.string.mod_open_modrinth)) }
+                    AnmicanTextButton(onClick = ::openModrinthPage) {
+                        Text(stringResource(R.string.mod_open_modrinth), style = type.labelLarge)
+                    }
                     RefreshIconButton(
                         refreshing = loading,
                         onClick = { retry++ },
                         contentDescription = stringResource(R.string.pack_retry),
-                        modifier = Modifier.size(36.dp),
-                        iconSize = 20.dp,
+                        tonal = true,
                     )
                 }
             }
             if (description.isNotBlank()) {
                 item(key = "description") {
-                    Text(
-                        description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(description, style = type.bodyMedium, color = colors.textSecondary)
                 }
             }
             item(key = "versions_header") {
-                Text(stringResource(R.string.pack_versions), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.pack_versions), style = type.titleSmall, color = colors.textPrimary)
             }
             if (error != null) {
                 item(key = "error") {
@@ -603,13 +624,8 @@ private fun PackDetailPane(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            error.orEmpty(),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { retry++ }) { Text(stringResource(R.string.pack_retry)) }
+                        Text(error.orEmpty(), color = colors.danger, style = type.bodySmall, modifier = Modifier.weight(1f))
+                        AnmicanTextButton(onClick = { retry++ }) { Text(stringResource(R.string.pack_retry)) }
                     }
                 }
             }
@@ -620,8 +636,8 @@ private fun PackDetailPane(
                         item(key = "loading") {
                             Text(
                                 stringResource(R.string.pack_loading_versions),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = type.bodySmall,
+                                color = colors.textSecondary,
                             )
                         }
                     }
@@ -630,18 +646,21 @@ private fun PackDetailPane(
                     item(key = "empty") {
                         Text(
                             stringResource(R.string.pack_no_versions),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = type.bodySmall,
+                            color = colors.textSecondary,
                         )
                     }
                 }
                 else -> {
                     items(loadedVersions, key = { it.id }) { release ->
                         val mrpack = release.mrpack ?: return@items
-                        Panel(
-                            Modifier
-                                .clip(MaterialTheme.shapes.medium)
-                                .clickable { pending = mrpack },
+                        AnmicanTactileCard(
+                            onClick = { pending = mrpack },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = AnmicanShapes.Control,
+                            color = colors.background,
+                            weight = PressWeight.Card,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -651,7 +670,8 @@ private fun PackDetailPane(
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         release.number,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = type.titleSmall,
+                                        color = colors.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -668,8 +688,8 @@ private fun PackDetailPane(
                                     ).joinToString(" · ")
                                     Text(
                                         meta,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = type.bodySmall,
+                                        color = colors.textSecondary,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -680,17 +700,11 @@ private fun PackDetailPane(
                                     else -> null
                                 }
                                 if (channelRes != null) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                    ) {
-                                        Text(
-                                            stringResource(channelRes),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        )
-                                    }
+                                    AnmicanBadge(
+                                        text = stringResource(channelRes),
+                                        containerColor = colors.warningSoft,
+                                        contentColor = colors.warning,
+                                    )
                                 }
                             }
                         }
@@ -716,6 +730,7 @@ private fun PackDetailPane(
 internal fun ExportPackDialog(instance: GameInstance, close: () -> Unit) {
     val app = LocalContext.current.applicationContext as AnmicanApplication
     val navigator = LocalNavigator.current
+    val colors = AnmicanTheme.colors
     val picker = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) {
             var exportJob: Job? = null
@@ -764,12 +779,14 @@ internal fun ExportPackDialog(instance: GameInstance, close: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { picker.launch("${instance.id}.mrpack") }) {
+            AnmicanButton(onClick = { picker.launch("${instance.id}.mrpack") }) {
                 Text(stringResource(R.string.pack_export_mrpack))
             }
         },
         dismissButton = {
-            TextButton(onClick = close) { Text(stringResource(R.string.cancel)) }
+            AnmicanTextButton(onClick = close, contentColor = colors.textSecondary) {
+                Text(stringResource(R.string.cancel))
+            }
         },
     )
 }

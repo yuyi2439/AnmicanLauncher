@@ -27,8 +27,6 @@ import org.anmican.launcher.version.GameInstance
 import org.anmican.launcher.version.mods.InstanceMods
 
 internal sealed interface VersionRoute : Destination {
-    override val primaryDestination get() = Overview
-
     @Serializable
     data object Overview : VersionRoute
 

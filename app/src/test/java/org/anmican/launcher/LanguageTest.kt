@@ -13,8 +13,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.anmican.launcher.settings.createSettingsStore
+import org.anmican.launcher.ui.settings.SettingsCategory
 import org.anmican.launcher.version.initialGameLanguage
-import org.anmican.launcher.ui.LauncherPages
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,9 +24,9 @@ import java.util.Locale
 class LanguageTest {
     @Test
     fun navigationKeepsResourceIdsInsteadOfResolvingLabelsAtStartup() {
-        assertEquals(R.string.home, LauncherPages.HOME.titleRes)
-        assertEquals(R.string.versions, LauncherPages.VERSIONS.titleRes)
-        assertEquals(R.string.settings, LauncherPages.SETTINGS.titleRes)
+        assertEquals(R.string.global_game_settings, SettingsCategory.Game.titleRes)
+        assertEquals(R.string.launcher_settings, SettingsCategory.Settings.titleRes)
+        assertEquals(R.string.about, SettingsCategory.About.titleRes)
     }
 
     @get:Rule val temporary = TemporaryFolder()

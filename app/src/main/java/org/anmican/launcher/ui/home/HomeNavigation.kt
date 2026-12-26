@@ -30,8 +30,6 @@ import org.anmican.launcher.ui.LauncherUiState
 import org.anmican.launcher.ui.LauncherViewModel
 
 internal sealed interface HomeRoute : Destination {
-    override val primaryDestination get() = Overview
-
     @Serializable
     data object Overview : HomeRoute
 

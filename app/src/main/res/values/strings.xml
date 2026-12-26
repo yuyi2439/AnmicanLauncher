@@ -886,4 +886,5 @@
     <string name="bmclapi_credit">BMCLAPI provides mirrors for some Minecraft game files and mod loaders.</string>
     <string name="bmclapi_terms">BMCLAPI terms and documentation</string>
     <string name="bmclapi_link_failed">Could not open the BMCLAPI documentation</string>
+    <string name="set_as_active_version">Set as launch</string>
 </resources>

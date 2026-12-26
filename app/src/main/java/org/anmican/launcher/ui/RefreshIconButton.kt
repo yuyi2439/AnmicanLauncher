@@ -11,9 +11,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -23,6 +21,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.anmican.launcher.R
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.theme.AnmicanTheme
 
 @Composable
 internal fun RefreshIconButton(
@@ -31,7 +31,7 @@ internal fun RefreshIconButton(
     contentDescription: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = !refreshing,
-    iconSize: Dp = 24.dp,
+    iconSize: Dp = 20.dp,
     tonal: Boolean = false,
 ) {
     val rotation = remember { Animatable(0f) }
@@ -57,7 +57,14 @@ internal fun RefreshIconButton(
         }
     }
 
-    val icon: @Composable () -> Unit = {
+    AnmicanIconButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        tonal = tonal,
+        size = 36.dp,
+        contentColor = AnmicanTheme.colors.textSecondary,
+    ) {
         Icon(
             painterResource(R.drawable.ic_refresh),
             contentDescription = contentDescription,
@@ -65,10 +72,5 @@ internal fun RefreshIconButton(
                 .size(iconSize)
                 .graphicsLayer { rotationZ = rotation.value },
         )
-    }
-    if (tonal) {
-        FilledTonalIconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = icon)
-    } else {
-        IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = icon)
     }
 }

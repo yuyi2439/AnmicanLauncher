@@ -12,6 +12,7 @@ desugarJdkLibs = "2.1.5"
 junit = "4.13.2"
 kotlin = "2.5.0"
 lifecycleRuntimeKtx = "2.11.1"
+miuix = "0.9.4"
 navigation3 = "1.2.2"
 okhttp = "5.5.1"
 serialization = "1.13.0"
@@ -42,6 +43,8 @@ desugar-jdk-libs-nio = { group = "com.android.tools", name = "desugar_jdk_libs_n
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlin-test-junit = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit", version.ref = "kotlin" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
+miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference", version.ref = "miuix" }
+miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "miuix" }
 mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }

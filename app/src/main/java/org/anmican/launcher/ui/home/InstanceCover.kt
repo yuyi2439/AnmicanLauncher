@@ -6,7 +6,11 @@
 
 package org.anmican.launcher.ui.home
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,11 +18,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,13 +37,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.anmican.launcher.R
 import org.anmican.launcher.settings.LandscapeImage
 import org.anmican.launcher.ui.HomeLandscapeRadius
 import org.anmican.launcher.ui.KEY_LAUNCH_CAPTION
+import org.anmican.launcher.ui.components.PressWeight
+import org.anmican.launcher.ui.components.SlidingPagerDots
+import org.anmican.launcher.ui.components.tactilePress
 import org.anmican.launcher.ui.landscape.Landscape
 import org.anmican.launcher.ui.landscape.rememberLandscapeImage
 import org.anmican.launcher.ui.landscapeCaptionOverlay
@@ -46,6 +60,7 @@ import org.anmican.launcher.ui.launcherSharedElement
 import org.anmican.launcher.ui.sharedLandscape
 import org.anmican.launcher.ui.versions.VersionIcon
 import org.anmican.launcher.version.GameInstance
+import org.anmican.launcher.ui.components.SquircleShape
 
 internal fun swipeScrollPosition(currentPage: Int, offsetFraction: Float, count: Int): Float {
     if (count <= 1) return 0f
@@ -62,6 +77,7 @@ internal fun InstanceCover(
     choices: List<GameInstance> = emptyList(),
     pager: PagerState? = null,
     swipeEnabled: Boolean = false,
+    onQuickSettings: ((GameInstance) -> Unit)? = null,
 ) {
     Box(modifier) {
         val seeds = remember(version?.id, choices, pager != null) {
@@ -92,7 +108,7 @@ internal fun InstanceCover(
         if (!instanceSelectionReady) return@Box
         Box(Modifier.matchParentSize().clip(RoundedCornerShape(HomeLandscapeRadius))) {
             if (pager == null) {
-                CoverActions(version, null, onClick, onLongClick, sharedCaption = true)
+                CoverActions(version, onClick, onLongClick, sharedCaption = true)
             } else {
                 HorizontalPager(
                     state = pager,
@@ -103,7 +119,6 @@ internal fun InstanceCover(
                     val instance = choices[index]
                     CoverActions(
                         instance,
-                        "${index + 1} / ${choices.size}",
                         onClick = { if (!pager.isScrollInProgress) onClick() },
                         onLongClick = onLongClick?.let { longPress ->
                             { target ->
@@ -111,6 +126,44 @@ internal fun InstanceCover(
                             }
                         },
                         sharedCaption = index == pager.currentPage,
+                    )
+                }
+                SlidingPagerDots(
+                    count = choices.size,
+                    position = { swipeScrollPosition(pager.currentPage, pager.currentPageOffsetFraction, choices.size) },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 20.dp, bottom = 22.dp),
+                )
+            }
+
+            if (version != null && onQuickSettings != null) {
+                val interactionSource = remember { MutableInteractionSource() }
+                val label = stringResource(R.string.launch_settings)
+                val pillShape = SquircleShape(12.dp)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(14.dp)
+                        .tactilePress(interactionSource, weight = PressWeight.Light)
+                        .size(34.dp)
+                        .clip(pillShape)
+                        .background(Color.Black.copy(alpha = 0.30f), pillShape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                        ) { onQuickSettings(version) }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = label
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_tune),
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                        tint = Color.White,
                     )
                 }
             }
@@ -121,7 +174,6 @@ internal fun InstanceCover(
 @Composable
 private fun CoverActions(
     version: GameInstance?,
-    position: String?,
     onClick: () -> Unit,
     onLongClick: ((GameInstance) -> Unit)?,
     sharedCaption: Boolean,
@@ -130,25 +182,27 @@ private fun CoverActions(
     val longPress by rememberUpdatedState(onLongClick)
     val longPressLabel = stringResource(R.string.launch_settings)
     Box(
-        Modifier.fillMaxSize().combinedClickable(
-            onClickLabel = stringResource(R.string.manage_versions),
-            onClick = onClick,
-            onLongClickLabel = longPressLabel,
-            hapticFeedbackEnabled = false,
-            onLongClick = if (version != null && onLongClick != null) ({
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                longPress?.invoke(version)
-            }) else null,
-        )
+        Modifier
+            .fillMaxSize()
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.manage_versions),
+                onClick = onClick,
+                onLongClickLabel = longPressLabel,
+                hapticFeedbackEnabled = false,
+                onLongClick = if (version != null && onLongClick != null) ({
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    longPress?.invoke(version)
+                }) else null,
+            ),
     ) {
         Box(
-            Modifier.align(Alignment.BottomStart)
+            Modifier
+                .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .landscapeCaptionOverlay(enabled = sharedCaption),
         ) {
             CoverCaption(
                 version = version,
-                position = position,
                 shared = sharedCaption,
             )
         }
@@ -158,23 +212,19 @@ private fun CoverActions(
 @Composable
 private fun CoverCaption(
     version: GameInstance?,
-    position: String?,
     shared: Boolean,
 ) {
     Row(
-        Modifier.fillMaxWidth()
+        Modifier
+            .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 42.dp, bottom = 18.dp),
+            .padding(start = 20.dp, end = 64.dp, top = 42.dp, bottom = 18.dp),
     ) {
         VersionCaption(
             version = version,
             title = version?.id ?: stringResource(R.string.select_game_version),
             modifier = Modifier.weight(1f),
             shared = shared,
-        )
-        if (position != null) Text(
-            position, Modifier.padding(start = 10.dp, top = 8.dp),
-            color = Color.White, style = MaterialTheme.typography.labelMedium,
         )
     }
 }
@@ -221,11 +271,11 @@ internal fun VersionCaption(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                VersionIcon(loaderName, 24.dp)
+                VersionIcon(loaderName, 22.dp)
                 Text(
                     subtitle,
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium
+                    color = Color.White.copy(alpha = 0.90f),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }

@@ -9,12 +9,14 @@ package org.anmican.launcher.ui
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,7 +24,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,10 +37,16 @@ import kotlinx.coroutines.launch
 import org.anmican.launcher.R
 import org.anmican.launcher.components.ComponentImport
 import org.anmican.launcher.components.ComponentImportKind
-import org.anmican.launcher.components.natives.RuntimeNativePackages
 import org.anmican.launcher.components.natives.NativeComponentManager
+import org.anmican.launcher.components.natives.RuntimeNativePackages
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.components.AnmicanTextButton
 import org.anmican.launcher.ui.settings.NativeReplacementDialog
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.vulkan.KnownVulkanDrivers
+import top.yukonga.miuix.kmp.basic.RadioButton
+import top.yukonga.miuix.kmp.basic.TextField
 
 internal class SharedComponentImport(
     private val app: Application,
@@ -152,6 +163,7 @@ internal class SharedComponentImport(
 @Composable
 internal fun SharedComponentImportDialog(share: SharedComponentImport) {
     val state by share.state.collectAsState()
+    val colors = AnmicanTheme.colors
     when (val request = state) {
         null -> Unit
         is SharedComponentImport.State.Working -> SceneAlertDialog(
@@ -168,24 +180,40 @@ internal fun SharedComponentImportDialog(share: SharedComponentImport) {
             var name by rememberSaveable(candidate.uri.toString()) { mutableStateOf("JRE") }
             SceneAlertDialog(
                 onDismissRequest = share::dismiss,
-                title = { Text(if (candidate.kinds.size == 1) stringResource(R.string.import_component_title, stringResource(kind.labelRes)) else stringResource(R.string.choose_import_type)) },
+                title = {
+                    Text(
+                        if (candidate.kinds.size == 1) stringResource(R.string.import_component_title, stringResource(kind.labelRes))
+                        else stringResource(R.string.choose_import_type)
+                    )
+                },
                 text = {
-                    Column {
-                        candidate.displayName?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        candidate.displayName?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        }
                         if (candidate.kinds.size > 1) {
                             candidate.kinds.forEach { option ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = kind == option, onClick = { kind = option })
-                                    Text(stringResource(option.labelRes))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(AnmicanShapes.Small)
+                                        .clickable { kind = option }
+                                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    RadioButton(selected = kind == option, onClick = null)
+                                    Text(stringResource(option.labelRes), color = colors.textPrimary)
                                 }
                             }
                         }
                         when (kind) {
-                            ComponentImportKind.JRE -> OutlinedTextField(
+                            ComponentImportKind.JRE -> TextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = { Text(stringResource(R.string.jre_name)) },
+                                label = stringResource(R.string.jre_name),
                                 singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                             ComponentImportKind.VULKAN -> Text(stringResource(R.string.driver_import_hint))
                             ComponentImportKind.NATIVES -> Text(stringResource(R.string.native_library_warning))
@@ -194,12 +222,16 @@ internal fun SharedComponentImportDialog(share: SharedComponentImport) {
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    AnmicanButton(
                         enabled = kind != ComponentImportKind.JRE || (name.isNotBlank() && name.length <= 160),
                         onClick = { share.confirm(request, kind, name) },
                     ) { Text(stringResource(R.string.import_label)) }
                 },
-                dismissButton = { TextButton(onClick = share::dismiss) { Text(stringResource(R.string.skip_shared_file)) } },
+                dismissButton = {
+                    AnmicanTextButton(onClick = share::dismiss, contentColor = colors.textSecondary) {
+                        Text(stringResource(R.string.skip_shared_file))
+                    }
+                },
             )
         }
         is SharedComponentImport.State.Outcome -> {
@@ -207,7 +239,9 @@ internal fun SharedComponentImportDialog(share: SharedComponentImport) {
                 SceneAlertDialog(
                     onDismissRequest = share::dismiss,
                     text = { Text(request.message) },
-                    confirmButton = { TextButton(onClick = share::dismiss) { Text(stringResource(R.string.ok)) } },
+                    confirmButton = {
+                        AnmicanButton(onClick = share::dismiss) { Text(stringResource(R.string.ok)) }
+                    },
                 )
             } else {
                 NativeReplacementDialog(

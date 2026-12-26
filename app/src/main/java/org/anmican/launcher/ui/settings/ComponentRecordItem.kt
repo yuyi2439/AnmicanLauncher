@@ -6,29 +6,26 @@
 
 package org.anmican.launcher.ui.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,12 +35,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.anmican.launcher.R
 import org.anmican.launcher.components.probe.ProbeState
 import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.components.AnmicanBadge
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanCard
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanTactileCard
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.components.PressWeight
+import org.anmican.launcher.ui.theme.AnmicanTheme
+import top.yukonga.miuix.kmp.basic.RadioButton
+import top.yukonga.miuix.kmp.basic.TextField
 
 private enum class RecordDialog { Rename, Delete, Detail }
 
@@ -62,6 +68,8 @@ internal fun ComponentRecordItem(
     onRename: (String) -> Unit,
     onRemove: () -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     var dialog by rememberSaveable { mutableStateOf<RecordDialog?>(null) }
     var renameText by rememberSaveable { mutableStateOf("") }
     val dismiss = { dialog = null }
@@ -76,101 +84,138 @@ internal fun ComponentRecordItem(
         is ProbeState.Missing -> probeState.reason
         else -> null
     }
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    val isReady = !probing && probeState is ProbeState.Ready
+    val badgeBg = when {
+        reason != null -> colors.dangerSoft
+        isReady -> colors.successSoft
+        probing -> colors.accentSoft
+        else -> colors.surfaceSunken
+    }
+    val badgeFg = when {
+        reason != null -> colors.danger
+        isReady -> colors.success
+        probing -> colors.onAccentSoft
+        else -> colors.textSecondary
+    }
+
+    AnmicanCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
     ) {
         FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
                 Modifier
                     .weight(1f)
-                    .widthIn(min = 200.dp)
-                    .padding(vertical = 4.dp),
+                    .widthIn(min = 200.dp),
             ) {
-                Text(name, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = type.titleMedium, color = colors.textPrimary)
+                Spacer(Modifier.height(5.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (builtIn) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                        ) {
-                            Text(
-                                stringResource(R.string.component_bundled),
-                                Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = if (reason == null) MaterialTheme.colorScheme.surfaceContainerHigh
-                        else MaterialTheme.colorScheme.errorContainer,
-                    ) {
-                        Text(
-                            listOfNotNull(status, versionLabel).joinToString(" · "),
-                            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelMedium,
+                        AnmicanBadge(
+                            text = stringResource(R.string.component_bundled),
+                            containerColor = colors.accentSoft,
+                            contentColor = colors.onAccentSoft,
                         )
                     }
+                    AnmicanBadge(
+                        text = listOfNotNull(status, versionLabel).joinToString(" · "),
+                        containerColor = badgeBg,
+                        contentColor = badgeFg,
+                    )
                 }
                 if (reason != null) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         reason,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        style = type.bodySmall,
+                        color = colors.danger,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 if (removable) {
-                    IconButton(
+                    AnmicanIconButton(
                         onClick = {
                             renameText = name
                             dialog = RecordDialog.Rename
                         },
                         enabled = enabled,
+                        size = 34.dp,
+                        contentColor = colors.textSecondary,
                     ) {
-                        Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.rename))
+                        Icon(
+                            painterResource(R.drawable.ic_edit),
+                            contentDescription = stringResource(R.string.rename),
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
-                    IconButton(
+                    AnmicanIconButton(
                         onClick = { dialog = RecordDialog.Delete },
                         enabled = enabled,
+                        size = 34.dp,
+                        contentColor = if (enabled) colors.danger else colors.textTertiary,
                     ) {
                         Icon(
                             painterResource(R.drawable.ic_delete),
                             contentDescription = stringResource(R.string.delete),
-                            tint = if (enabled) MaterialTheme.colorScheme.error else LocalContentColor.current,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
-                IconButton(onClick = onTest, enabled = enabled && probeState !is ProbeState.Missing) {
-                    Icon(painterResource(R.drawable.ic_probe), contentDescription = stringResource(R.string.check))
+                AnmicanIconButton(
+                    onClick = onTest,
+                    enabled = enabled && probeState !is ProbeState.Missing,
+                    size = 34.dp,
+                    contentColor = colors.accent,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_probe),
+                        contentDescription = stringResource(R.string.check),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
-                IconButton(onClick = { dialog = RecordDialog.Detail }) {
-                    Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.details))
+                AnmicanIconButton(
+                    onClick = { dialog = RecordDialog.Detail },
+                    size = 34.dp,
+                    contentColor = colors.textSecondary,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_info),
+                        contentDescription = stringResource(R.string.details),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
     }
+
     if (dialog == RecordDialog.Rename) {
         SceneAlertDialog(
             onDismissRequest = dismiss,
             title = { Text(stringResource(R.string.edit_name)) },
-            text = { OutlinedTextField(renameText, { renameText = it }, singleLine = true) },
+            text = {
+                TextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
             confirmButton = {
-                TextButton(
+                AnmicanButton(
                     enabled = renameText.isNotBlank() && renameText.length <= 160 && enabled,
                     onClick = {
                         onRename(renameText)
@@ -178,7 +223,11 @@ internal fun ComponentRecordItem(
                     },
                 ) { Text(stringResource(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                AnmicanTextButton(onClick = dismiss, contentColor = colors.textSecondary) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
     if (dialog == RecordDialog.Delete) {
@@ -187,16 +236,21 @@ internal fun ComponentRecordItem(
             title = { Text(stringResource(R.string.delete_component)) },
             text = { Text(stringResource(R.string.delete_component_warning)) },
             confirmButton = {
-                TextButton(
+                AnmicanButton(
                     enabled = enabled,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    containerColor = colors.danger,
+                    contentColor = colors.onDanger,
                     onClick = {
                         onRemove()
                         dismiss()
                     },
                 ) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = {
+                AnmicanTextButton(onClick = dismiss, contentColor = colors.textSecondary) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
     if (dialog == RecordDialog.Detail) {
@@ -209,7 +263,11 @@ internal fun ComponentRecordItem(
                     Modifier.verticalScroll(rememberScrollState()),
                 )
             },
-            confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.close)) } },
+            confirmButton = {
+                AnmicanButton(onClick = dismiss, primary = false) {
+                    Text(stringResource(R.string.close))
+                }
+            },
         )
     }
 }
@@ -225,53 +283,54 @@ internal fun ComponentRecordCard(
     onSelect: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
+    val bg by animateColorAsState(
+        if (selected) colors.surfaceSelected else colors.surface,
+        tween(160),
+        label = "recordCardBg",
+    )
+    val borderColor by animateColorAsState(
+        if (selected) colors.accent.copy(alpha = 0.35f) else colors.border,
+        tween(160),
+        label = "recordCardBorder",
+    )
+    AnmicanTactileCard(
+        onClick = onSelect,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        color = bg,
+        border = BorderStroke(if (selected) 1.dp else 0.75.dp, borderColor),
+        weight = PressWeight.Card,
+        contentPadding = PaddingValues(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
     ) {
         FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 Modifier
                     .weight(1f)
-                    .widthIn(min = 200.dp)
-                    .selectable(selected, enabled = enabled, role = Role.RadioButton) {
-                        onSelect()
-                    }
-                    .padding(vertical = 4.dp),
+                    .widthIn(min = 200.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                RadioButton(
-                    selected = selected,
-                    onClick = null,
-                    enabled = enabled,
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                )
+                RadioButton(selected = selected, onClick = null, enabled = enabled)
                 Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium)
+                    Text(name, style = type.titleMedium, color = colors.textPrimary)
                     Spacer(Modifier.height(4.dp))
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = if (reason == null) MaterialTheme.colorScheme.surfaceContainerHigh
-                        else MaterialTheme.colorScheme.errorContainer,
-                    ) {
-                        Text(
-                            status,
-                            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
+                    AnmicanBadge(
+                        text = status,
+                        containerColor = if (reason == null) colors.surfaceSunken else colors.dangerSoft,
+                        contentColor = if (reason == null) colors.textSecondary else colors.danger,
+                    )
                     if (reason != null) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             reason,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = type.bodySmall,
+                            color = colors.textSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -280,13 +339,17 @@ internal fun ComponentRecordCard(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             stringResource(R.string.selection_unavailable),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                            style = type.bodySmall,
+                            color = colors.danger,
                         )
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                content = actions,
+            )
         }
     }
 }

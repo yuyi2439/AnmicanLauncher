@@ -9,7 +9,7 @@
 
     <style name="Theme.AnmicanLauncher" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <color name="game_launch_background">#E9EEF6</color>
+    <color name="game_launch_background">#F2F5F9</color>
 
     <style name="Theme.AnmicanLauncher.GameBase" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowDisablePreview">true</item>

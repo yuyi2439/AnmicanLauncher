@@ -11,11 +11,15 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -24,11 +28,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -42,6 +43,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,6 +64,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.anmican.launcher.R
 import org.anmican.launcher.tasks.TaskSnapshot
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.theme.AnmicanTheme
 
 private fun Context.tips() = getSharedPreferences("launcher_tips", Context.MODE_PRIVATE)
 
@@ -111,15 +116,15 @@ internal fun Modifier.guideCover(ready: Boolean, swipe: Boolean): Modifier = com
 }
 
 @Composable
-internal fun GuideOverlay(guide: LauncherGuide, tasks: List<TaskSnapshot>, page: LauncherPages) {
+internal fun GuideOverlay(guide: LauncherGuide, tasks: List<TaskSnapshot>, isHome: Boolean) {
     val context = LocalContext.current
     val prefs = remember(context) { context.tips() }
     val downloading = tasks.any { it.log != null && !it.finished }
-    var tip by remember(page, downloading, guide.cover.isEmpty, guide.swipe, guide.shownForCover) {
+    var tip by remember(isHome, downloading, guide.cover.isEmpty, guide.swipe, guide.shownForCover) {
         mutableStateOf(
             when {
                 downloading && !prefs.contains(GuideTip.DOWNLOAD.name) -> GuideTip.DOWNLOAD
-                page != LauncherPages.HOME || guide.cover.isEmpty || guide.shownForCover -> null
+                !isHome || guide.cover.isEmpty || guide.shownForCover -> null
                 !prefs.contains(GuideTip.COVER.name) -> GuideTip.COVER
                 guide.swipe && !prefs.contains(GuideTip.SWIPE.name) -> GuideTip.SWIPE
                 else -> null
@@ -136,8 +141,8 @@ internal fun GuideOverlay(guide: LauncherGuide, tasks: List<TaskSnapshot>, page:
         visible = true
         if (current == GuideTip.SWIPE) {
             try {
-                guide.nudge.animateTo(-12f, tween(280))
-                guide.nudge.animateTo(0f)
+                guide.nudge.animateTo(-12f, spring(dampingRatio = 0.72f, stiffness = 380f))
+                guide.nudge.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = 420f))
             } finally {
                 withContext(NonCancellable) { guide.nudge.snapTo(0f) }
             }
@@ -156,6 +161,7 @@ internal fun GuideOverlay(guide: LauncherGuide, tasks: List<TaskSnapshot>, page:
     var origin by remember { mutableStateOf(Offset.Zero) }
     var tooltipSize by remember(current) { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
+    val colors = AnmicanTheme.colors
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -197,42 +203,42 @@ internal fun GuideOverlay(guide: LauncherGuide, tasks: List<TaskSnapshot>, page:
         }
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.92f, animationSpec = tween(200)),
-            exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.94f, animationSpec = tween(140)),
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.90f, animationSpec = spring(0.75f, 520f)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.94f, animationSpec = tween(120)),
             modifier = Modifier
                 .offset { IntOffset(x, y) }
                 .onSizeChanged { tooltipSize = it },
         ) {
-            Surface(
-                onClick = dismiss,
-                modifier = Modifier.widthIn(max = 280.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shadowElevation = 6.dp,
+            val shape = AnmicanShapes.Control
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 280.dp)
+                    .clip(shape)
+                    .background(colors.accentSoft, shape)
+                    .border(0.75.dp, colors.accent.copy(alpha = 0.25f), shape)
+                    .clickable(onClick = dismiss)
+                    .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(
-                    Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Text(
+                    stringResource(current.message),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(vertical = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onAccentSoft,
+                )
+                AnmicanIconButton(
+                    onClick = dismiss,
+                    size = 28.dp,
+                    contentColor = colors.onAccentSoft,
                 ) {
-                    Text(
-                        stringResource(current.message),
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(vertical = 6.dp),
-                        style = MaterialTheme.typography.bodySmall,
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.close),
+                        modifier = Modifier.size(14.dp),
                     )
-                    IconButton(
-                        onClick = dismiss,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_close),
-                            contentDescription = stringResource(R.string.close),
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
                 }
             }
         }

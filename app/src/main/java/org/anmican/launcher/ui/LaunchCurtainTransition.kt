@@ -11,23 +11,37 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.anmican.launcher.ui.components.PressWeight
+import org.anmican.launcher.ui.components.tactilePress
+import org.anmican.launcher.ui.theme.AnmicanTheme
 
 internal data class LaunchCurtainTransition(
     val sharedTransitionScope: SharedTransitionScope,
@@ -51,10 +65,10 @@ internal const val KEY_LAUNCH_ACTION = "launch-action"
 internal const val LANDSCAPE_TRANSITION_MS = 360
 internal const val LAUNCH_TRANSITION_MS = 550
 internal val LaunchEasing = FastOutSlowInEasing
-internal val HomeLandscapeRadius = 28.dp
+internal val HomeLandscapeRadius = 24.dp
 internal val EditorLandscapeRadius = 20.dp
-internal val HomeLaunchButtonRadius = 20.dp
-internal val CurtainLaunchButtonRadius = 28.dp
+internal val HomeLaunchButtonRadius = 16.dp
+internal val CurtainLaunchButtonRadius = 24.dp
 private data class LandscapeKey(val instanceId: String?)
 
 @Composable
@@ -85,11 +99,11 @@ internal fun Modifier.landscapeCaptionOverlay(enabled: Boolean): Modifier {
 internal fun Modifier.landscapeScrim(restingAlpha: Float = 1f): Modifier {
     val captionAlpha = LocalLaunchCurtainTransition.current?.captionAlpha
     return drawWithCache {
-        val gradientHeight = minOf(size.height * .45f, 188.dp.toPx())
+        val gradientHeight = minOf(size.height * .48f, 188.dp.toPx())
         val brush = Brush.verticalGradient(
             0f to Color.Transparent,
-            .34f to Color.Black.copy(alpha = .56f),
-            1f to Color.Black.copy(alpha = .82f),
+            .38f to Color.Black.copy(alpha = .50f),
+            1f to Color.Black.copy(alpha = .80f),
             startY = size.height - gradientHeight,
             endY = size.height,
         )
@@ -131,25 +145,40 @@ internal fun LaunchActionButton(
 ) {
     val transition = LocalLaunchCurtainTransition.current
     val morphing = transition?.launchTransition == true
-    val colors = MaterialTheme.colorScheme
-    val background = if (morphing) transition.buttonColor.value else if (curtain) colors.error else colors.primary
-    val foreground = if (morphing) transition.buttonContentColor.value else if (curtain) colors.onError else colors.onPrimary
+    val colors = AnmicanTheme.colors
+    val baseBg = if (morphing) transition.buttonColor.value else if (curtain) colors.danger else colors.accent
+    val baseFg = if (morphing) transition.buttonContentColor.value else if (curtain) colors.onDanger else colors.onAccent
+    val background = if (enabled || morphing) baseBg else baseBg.copy(alpha = 0.55f)
+    val foreground = if (enabled || morphing) baseFg else baseFg.copy(alpha = 0.8f)
     val radius = if (morphing) transition.buttonRadius.value
         else if (curtain) CurtainLaunchButtonRadius else HomeLaunchButtonRadius
-    // After the morph, measure the curtain button exactly as GameActivity does.
     val shareBounds = !curtain || morphing || transition?.sharedTransitionScope?.isTransitionActive == true
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.launcherSharedElement(KEY_LAUNCH_ACTION, enabled = shareBounds, zIndexInOverlay = 2f)
-            .then(modifier),
-        shape = RoundedCornerShape(radius),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = background,
-            contentColor = foreground,
-            disabledContainerColor = if (morphing) background else background.copy(alpha = .6f),
-            disabledContentColor = if (morphing) foreground else foreground.copy(alpha = .8f),
-        ),
-        content = content,
-    )
+    val shape = RoundedCornerShape(radius)
+    val interactionSource = remember { MutableInteractionSource() }
+
+    CompositionLocalProvider(LocalContentColor provides foreground) {
+        Box(
+            modifier = Modifier
+                .launcherSharedElement(KEY_LAUNCH_ACTION, enabled = shareBounds, zIndexInOverlay = 2f)
+                .tactilePress(interactionSource, weight = PressWeight.Medium, enabled = enabled)
+                .then(modifier)
+                .semantics { role = Role.Button }
+                .clip(shape)
+                .background(background, shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    enabled = enabled,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
+    }
 }

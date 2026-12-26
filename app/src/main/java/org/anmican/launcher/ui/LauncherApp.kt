@@ -9,20 +9,29 @@ package org.anmican.launcher.ui
 import android.app.Application
 import android.view.WindowInsets
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,16 +42,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
@@ -55,21 +65,24 @@ import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlinx.coroutines.delay
 import org.anmican.launcher.R
 import org.anmican.launcher.account.AccountManager
 import org.anmican.launcher.components.jre.JreComponentManager
 import org.anmican.launcher.components.vulkan.VulkanComponentManager
 import org.anmican.launcher.tasks.TaskRegistry
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanShapes
 import org.anmican.launcher.ui.home.HomeRoute
 import org.anmican.launcher.ui.home.homeEntries
 import org.anmican.launcher.ui.settings.settingsEntries
 import org.anmican.launcher.ui.tasks.LocalTaskFlight
 import org.anmican.launcher.ui.tasks.TaskFlightController
 import org.anmican.launcher.ui.tasks.TaskPanel
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.ui.versions.MeteredNetworkDownloadDialog
 import org.anmican.launcher.ui.versions.VanillaUpdateConfirmation
 import org.anmican.launcher.ui.versions.VersionInstallViewModel
-import org.anmican.launcher.ui.versions.VersionRoute
 import org.anmican.launcher.ui.versions.installTaskActions
 import org.anmican.launcher.ui.versions.versionEntries
 
@@ -87,8 +100,6 @@ fun LauncherApp(
     val vulkan = remember(app) { VulkanComponentManager.get(app) }.state.collectAsState()
     val launcherState = vm.state.collectAsState()
     val state by launcherState
-    val settings =
-        org.anmican.launcher.settings.Settings.data.collectAsStateWithLifecycle(initialValue = null)
     val catalog = AccountManager.catalog.collectAsStateWithLifecycle(initialValue = null)
     val taskState = taskRegistry.tasks.collectAsState()
     val tasks by taskState
@@ -142,13 +153,12 @@ fun LauncherApp(
         Box(
             modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(AnmicanTheme.colors.background),
         ) {
             LauncherScaffold(
                 windowInsets = windowInsets,
-                page = LauncherPages.forDestination(destination),
+                destination = destination,
                 tasks = tasks,
-                title = "",
                 taskFlight = taskFlight,
                 taskContent = { maxContentWidth ->
                     TaskPanel(
@@ -192,37 +202,73 @@ fun LauncherApp(
             }
         }
     }
-    val snackbar = remember { SnackbarHostState() }
+
     var acknowledgedJre by rememberSaveable { mutableStateOf<String?>(null) }
     var acknowledgedDriver by rememberSaveable { mutableStateOf<String?>(null) }
     val launcherMessage = state.message
     val jreProblem = jre.value.error?.takeUnless { it == acknowledgedJre }
     val driverProblem = vulkan.value.error?.takeUnless { it == acknowledgedDriver }
     val message = launcherMessage ?: jreProblem ?: driverProblem
-    LaunchedEffect(
-        message,
-        interactive,
-        launcherMessage != null,
-        launcherMessage == null && jreProblem != null
-    ) {
+    val dismissCurrent: (String) -> Unit = { current ->
+        when {
+            launcherMessage == current -> vm.dismissMessage(current)
+            jreProblem == current -> acknowledgedJre = current
+            else -> acknowledgedDriver = current
+        }
+    }
+    LaunchedEffect(message, interactive) {
         if (interactive && message != null) {
-            snackbar.showSnackbar(message, withDismissAction = true)
-            when {
-                launcherMessage != null -> vm.dismissMessage(message)
-                jreProblem != null -> acknowledgedJre = message
-                else -> acknowledgedDriver = message
+            delay(4200)
+            dismissCurrent(message)
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(bottom = 16.dp, start = 24.dp, end = 24.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        AnimatedVisibility(
+            visible = interactive && message != null,
+            enter = slideInVertically(spring(dampingRatio = 0.78f, stiffness = 540f)) { it / 2 } + fadeIn(tween(150)),
+            exit = slideOutVertically(tween(160)) { it / 2 } + fadeOut(tween(130)),
+        ) {
+            val shown = message.orEmpty()
+            val colors = AnmicanTheme.colors
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .clip(AnmicanShapes.Control)
+                    .background(colors.surface)
+                    .border(0.75.dp, colors.borderStrong, AnmicanShapes.Control)
+                    .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    shown,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                AnmicanIconButton(
+                    onClick = { dismissCurrent(shown) },
+                    size = 30.dp,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.close),
+                        modifier = Modifier.size(16.dp),
+                        tint = colors.textSecondary,
+                    )
+                }
             }
         }
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        SnackbarHost(snackbar, Modifier.padding(horizontal = 80.dp, vertical = 12.dp))
-    }
 }
-
-private const val SETTINGS_SCENE_META = "isSettings"
-
-private fun isSettingsScene(scene: androidx.navigation3.scene.Scene<Destination>): Boolean =
-    scene.entries.lastOrNull()?.metadata?.get(SETTINGS_SCENE_META) == true
 
 @Composable
 private fun LauncherNavDisplay(
@@ -237,50 +283,20 @@ private fun LauncherNavDisplay(
     val currentTaskDismissPop by rememberUpdatedState(taskDismissPop)
     LaunchedEffect(taskDismissPop) {
         if (taskDismissPop) {
-            delay(250)
+            delay(260)
             onClearTaskDismissPop()
         }
     }
-    // Keep each primary page’s UI state when navigating back to an earlier section.
-    val primaryPageState = rememberSaveableStateHolder()
     val entries = rememberDecoratedNavEntries(
         backStack = backStack,
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
     ) { destination ->
         val entry = entryProvider(destination)
-        val top = when (destination) {
-            HomeRoute.Overview, HomeRoute.Accounts, VersionRoute.Overview, VersionRoute.Install,
-            is org.anmican.launcher.ui.settings.SettingsRoute,
-            is VersionRoute.Manage, is VersionRoute.LaunchSettings,
-            is VersionRoute.Mods, is VersionRoute.ModDownloads, is VersionRoute.ModDetail -> 0.dp
-
-            else -> 54.dp
-        }
-        val entryMetadata = if (destination is org.anmican.launcher.ui.settings.SettingsRoute) {
-            entry.metadata + (SETTINGS_SCENE_META to true)
-        } else {
-            entry.metadata
-        }
-        if (destination.secondary) {
-            NavEntry(destination, contentKey = entry.contentKey, metadata = entryMetadata) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = top)
-                ) { entry.Content() }
-            }
-        } else {
-            NavEntry(destination, contentKey = entry.contentKey, metadata = entryMetadata) {
-                primaryPageState.SaveableStateProvider(LauncherPages.forDestination(destination).name) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(top = top)
-                    ) { entry.Content() }
-                }
-            }
+        NavEntry(destination, contentKey = entry.contentKey, metadata = entry.metadata) {
+            Box(Modifier.fillMaxSize()) { entry.Content() }
         }
     }
+
     val sceneState = rememberSceneState(entries, listOf(SinglePaneSceneStrategy()), onBack = onBack)
     val backEvent = rememberNavigationEventState(
         currentInfo = SceneInfo(sceneState.currentScene),
@@ -291,37 +307,33 @@ private fun LauncherNavDisplay(
         isBackEnabled = pageBackEnabled && backStack.size > 1,
         onBackCompleted = onBack,
     )
-    val gearOrigin = TransformOrigin(0.95f, 0.08f)
+
+    val slideSpring = remember { spring<IntOffset>(dampingRatio = 0.88f, stiffness = 480f) }
+    val scaleSpring = remember { spring<Float>(dampingRatio = 0.88f, stiffness = 480f) }
+
     NavDisplay(
         sceneState = sceneState,
         navigationEventState = backEvent,
         modifier = modifier,
         transitionSpec = {
-            if (isSettingsScene(targetState) && !isSettingsScene(initialState)) {
-                (scaleIn(
-                    initialScale = 0.08f,
-                    transformOrigin = gearOrigin,
-                    animationSpec = tween(260, easing = FastOutSlowInEasing),
-                ) + fadeIn(tween(180))) togetherWith fadeOut(tween(120))
-            } else {
-                fadeIn(tween(160)) togetherWith fadeOut(tween(100))
-            }
+            // Apple-style horizontal push with subtle depth recession on background scene
+            (slideInHorizontally(slideSpring) { (it * 0.14f).toInt() } +
+                fadeIn(tween(190))) togetherWith
+                (slideOutHorizontally(slideSpring) { (-it * 0.06f).toInt() } +
+                    scaleOut(targetScale = 0.965f, animationSpec = scaleSpring) +
+                    fadeOut(tween(160)))
         },
         popTransitionSpec = {
             if (currentTaskDismissPop) {
                 fadeIn(tween(200)) togetherWith (
-                    scaleOut(targetScale = 0.94f, animationSpec = tween(200)) + fadeOut(tween(180))
+                    scaleOut(targetScale = 0.94f, animationSpec = scaleSpring) + fadeOut(tween(180))
                 )
-            } else if (isSettingsScene(initialState) && !isSettingsScene(targetState)) {
-                (fadeIn(tween(180)) togetherWith (
-                    scaleOut(
-                        targetScale = 0.08f,
-                        transformOrigin = gearOrigin,
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    ) + fadeOut(tween(160))
-                )).apply { targetContentZIndex = -1f }
             } else {
-                fadeIn(tween(160)) togetherWith fadeOut(tween(100))
+                ((slideInHorizontally(slideSpring) { (-it * 0.06f).toInt() } +
+                    scaleIn(initialScale = 0.965f, animationSpec = scaleSpring) +
+                    fadeIn(tween(190))) togetherWith
+                    (slideOutHorizontally(slideSpring) { (it * 0.14f).toInt() } +
+                        fadeOut(tween(160)))).apply { targetContentZIndex = -1f }
             }
         },
     )

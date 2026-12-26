@@ -12,8 +12,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import org.anmican.launcher.ui.theme.AnmicanTheme
+import org.anmican.launcher.ui.components.SquircleShape
 
 internal class SkeletonPulse {
     val progress = Animatable(0f)
@@ -53,12 +53,11 @@ internal fun rememberSkeletonPulse(): SkeletonPulse {
 }
 
 @Composable
-internal fun Skeleton(modifier: Modifier, shape: Shape = RoundedCornerShape(4.dp)) {
+internal fun Skeleton(modifier: Modifier, shape: Shape = SquircleShape(6.dp)) {
     val color = rememberSkeletonColor(visible = true)
     Spacer(modifier.clip(shape).drawBehind { drawRect(color()) })
 }
 
-// Evaluate the shared pulse during draw so only visible placeholders invalidate each frame.
 @Composable
 internal fun rememberSkeletonColor(visible: Boolean): () -> Color {
     val pulse = LocalSkeletonPulse.current
@@ -68,10 +67,10 @@ internal fun rememberSkeletonColor(visible: Boolean): () -> Color {
             onDispose { pulse.placeholders-- }
         }
     }
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     return remember(colors, pulse) {
-        val base = lerp(colors.background, colors.surfaceContainerHighest, .62f)
-        val peak = lerp(base, colors.onSurface, .07f)
+        val base = lerp(colors.background, colors.surfaceSunken, 0.72f)
+        val peak = lerp(base, colors.textPrimary, 0.06f)
         return@remember { lerp(base, peak, pulse?.progress?.value ?: 0f) }
     }
 }

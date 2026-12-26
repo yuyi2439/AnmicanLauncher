@@ -12,13 +12,13 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
 import org.anmican.launcher.R
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
+import org.anmican.launcher.ui.theme.AnmicanTheme
+import org.anmican.launcher.ui.components.SquircleShape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit
 
 @Composable
 internal fun PlayerAvatar(account: LauncherAccount, size: androidx.compose.ui.unit.Dp = 40.dp) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = SquircleShape((size.value * 0.24f).dp.coerceIn(5.dp, 10.dp))
     val modifier = Modifier.size(size)
     val hash = account.skinHash.takeIf { account.type == AccountType.MICROSOFT }
     val context = LocalContext.current.applicationContext
@@ -73,12 +73,12 @@ internal fun PlayerAvatar(account: LauncherAccount, size: androidx.compose.ui.un
         remember(account.name) { defaultHead(account.name) }
     } else null
     if (head == null) {
-        val colors = MaterialTheme.colorScheme
+        val colors = AnmicanTheme.colors
         Icon(
             painterResource(R.drawable.ic_person),
             contentDescription = null,
-            modifier = modifier.background(colors.surfaceContainerHighest, shape).padding(size * .16f),
-            tint = colors.onSurfaceVariant,
+            modifier = modifier.background(colors.surfaceSunken, shape).padding(size * .16f),
+            tint = colors.textSecondary,
         )
         return
     }

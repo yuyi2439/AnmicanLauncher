@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -26,23 +27,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -63,7 +54,16 @@ import org.anmican.launcher.R
 import org.anmican.launcher.tasks.TaskId
 import org.anmican.launcher.tasks.TaskSnapshot
 import org.anmican.launcher.tasks.TaskState
-import org.anmican.launcher.ui.theme.success
+import org.anmican.launcher.ui.components.AnmicanBadge
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.components.AnmicanTactileCard
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.components.PressWeight
+import org.anmican.launcher.ui.theme.AnmicanTheme
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.VerticalDivider
 
 internal data class TaskAction(
     @param:StringRes val labelRes: Int,
@@ -81,7 +81,7 @@ internal fun TaskPanel(
     onClearFinished: (Set<TaskId>) -> Unit,
     actionsFor: (TaskSnapshot) -> List<TaskAction> = { emptyList() },
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     val (finished, active) = remember(tasks) { tasks.partition { it.finished } }
     val selectedTask = selectedId?.let { id -> tasks.firstOrNull { it.id == id } }
     LaunchedEffect(tasks, selectedId) {
@@ -90,23 +90,21 @@ internal fun TaskPanel(
         }
     }
     var lastDetailTask by remember { mutableStateOf<TaskSnapshot?>(null) }
-    if (selectedTask != null) {
-        lastDetailTask = selectedTask
-    }
+    if (selectedTask != null) lastDetailTask = selectedTask
 
     val wide = maxContentWidth >= 560.dp
     if (wide) {
-        val listWidth = 296.dp
+        val listWidth = 286.dp
         val detailWidth = (minOf(maxContentWidth, 720.dp) - listWidth - 1.dp).coerceAtLeast(240.dp)
         Row(Modifier.fillMaxHeight()) {
             AnimatedVisibility(
                 visible = selectedTask != null,
                 enter = expandHorizontally(
-                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
                     expandFrom = Alignment.End,
-                ) + fadeIn(tween(160, delayMillis = 50)),
+                ) + fadeIn(tween(160, delayMillis = 40)),
                 exit = shrinkHorizontally(
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    animationSpec = tween(190, easing = FastOutSlowInEasing),
                     shrinkTowards = Alignment.End,
                 ) + fadeOut(tween(110)),
             ) {
@@ -117,7 +115,7 @@ internal fun TaskPanel(
                             Modifier
                                 .width(detailWidth)
                                 .fillMaxHeight()
-                                .padding(start = 4.dp, end = 14.dp),
+                                .padding(start = 2.dp, end = 12.dp),
                         ) {
                             TaskDetailPane(
                                 task = detailTask,
@@ -127,7 +125,7 @@ internal fun TaskPanel(
                                 onCancel = { onCancel(detailTask.id) },
                             )
                         }
-                        VerticalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+                        VerticalDivider(color = colors.border)
                     }
                 }
             }
@@ -142,7 +140,7 @@ internal fun TaskPanel(
                 modifier = Modifier
                     .width(listWidth)
                     .fillMaxHeight()
-                    .padding(start = 10.dp, end = 8.dp),
+                    .padding(start = 10.dp),
             )
         }
     } else {
@@ -150,8 +148,7 @@ internal fun TaskPanel(
         Box(
             Modifier
                 .width(narrowWidth)
-                .fillMaxHeight()
-                .padding(horizontal = 4.dp),
+                .fillMaxHeight(),
         ) {
             AnimatedContent(
                 targetState = selectedTask != null,
@@ -164,26 +161,24 @@ internal fun TaskPanel(
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            IconButton(onClick = { onSelect(null) }) {
+                            AnmicanIconButton(onClick = { onSelect(null) }, tonal = true, size = 34.dp) {
                                 Icon(
                                     painterResource(R.drawable.ic_arrow_back),
                                     contentDescription = stringResource(R.string.back_to_task_list),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                             Text(
                                 stringResource(R.string.back_to_task_list),
                                 style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                        ) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
                             TaskDetailPane(
                                 task = detailTask,
                                 alongsideList = false,
@@ -221,7 +216,8 @@ private fun TaskListPane(
     onClearFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val colors = AnmicanTheme.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.background_tasks),
@@ -229,12 +225,13 @@ private fun TaskListPane(
                     .weight(1f)
                     .semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (finished.isNotEmpty()) {
-                TextButton(onClick = onClearFinished) {
-                    Text(stringResource(R.string.clear_finished))
+                AnmicanTextButton(onClick = onClearFinished, contentColor = colors.textSecondary) {
+                    Text(stringResource(R.string.clear_finished), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -249,7 +246,7 @@ private fun TaskListPane(
                     Text(
                         stringResource(R.string.no_background_tasks),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSecondary,
                     )
                 }
             }
@@ -257,8 +254,8 @@ private fun TaskListPane(
                 item {
                     Text(
                         stringResource(R.string.running),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textTertiary,
                     )
                 }
                 items(active, key = { it.id.value }) { task ->
@@ -275,8 +272,8 @@ private fun TaskListPane(
                 item {
                     Text(
                         stringResource(R.string.finished),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textTertiary,
                     )
                 }
                 items(finished.asReversed(), key = { it.id.value }) { task ->
@@ -301,34 +298,33 @@ private fun TaskListItem(
     onCancel: () -> Unit,
     quickActions: List<TaskAction>,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     val container by animateColorAsState(
-        if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+        if (selected) colors.surfaceSelected else colors.background,
         tween(150),
         label = "taskListItemContainer",
     )
-    val border = if (selected) {
-        BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f))
-    } else {
-        BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.4f))
-    }
+    val borderColor by animateColorAsState(
+        if (selected) colors.accent.copy(alpha = 0.35f) else colors.border,
+        tween(150),
+        label = "taskListItemBorder",
+    )
     val fraction = when (val state = task.state) {
         is TaskState.Running -> state.fraction
         is TaskState.Paused -> state.fraction
         is TaskState.Cancelling -> state.fraction
         is TaskState.Finished -> null
     }
-    Surface(
+    AnmicanTactileCard(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = AnmicanShapes.Control,
         color = container,
-        border = border,
+        border = BorderStroke(if (selected) 1.dp else 0.75.dp, borderColor),
+        weight = PressWeight.Card,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
     ) {
         Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
@@ -337,10 +333,11 @@ private fun TaskListItem(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TaskIconView(task.icon, 28.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         task.title,
                         style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -352,24 +349,18 @@ private fun TaskListItem(
                         if (fraction != null && !task.finished) {
                             Text(
                                 "${(fraction * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
                             )
                         }
                     }
                 }
                 if (task.cancellable) {
-                    IconButton(
-                        onClick = onCancel,
-                        modifier = Modifier.size(32.dp),
-                    ) {
+                    AnmicanIconButton(onClick = onCancel, size = 30.dp, contentColor = colors.textSecondary) {
                         Icon(
                             painterResource(R.drawable.ic_close),
                             contentDescription = stringResource(R.string.cancel_task),
-                            modifier = Modifier.size(18.dp),
-                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
@@ -379,32 +370,29 @@ private fun TaskListItem(
                     Text(
                         stage,
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (fraction != null) {
                     LinearProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(CircleShape),
+                        progress = fraction,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 4.dp,
                     )
                 } else if (task.state is TaskState.Running || task.state is TaskState.Cancelling) {
                     LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(CircleShape),
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 4.dp,
                     )
                 }
                 quickActions.forEach { action ->
-                    FilledTonalButton(
+                    AnmicanButton(
                         onClick = action.onClick,
+                        primary = false,
+                        minHeight = 32.dp,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 32.dp),
                     ) {
                         Text(
                             stringResource(action.labelRes),
@@ -419,49 +407,18 @@ private fun TaskListItem(
 
 @Composable
 internal fun TaskStatusBadge(state: TaskState) {
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     val (labelRes, container, content) = when (state) {
-        is TaskState.Running -> Triple(
-            R.string.running,
-            colors.primaryContainer,
-            colors.onPrimaryContainer,
-        )
-        is TaskState.Paused -> Triple(
-            R.string.paused,
-            colors.secondaryContainer,
-            colors.onSecondaryContainer,
-        )
-        is TaskState.Cancelling -> Triple(
-            R.string.canceling,
-            colors.surfaceContainerHigh,
-            colors.onSurfaceVariant,
-        )
-        is TaskState.Succeeded -> Triple(
-            R.string.completed,
-            colors.success.copy(alpha = 0.14f),
-            colors.success,
-        )
-        is TaskState.Failed -> Triple(
-            R.string.failed,
-            colors.errorContainer,
-            colors.onErrorContainer,
-        )
-        is TaskState.Cancelled -> Triple(
-            R.string.task_canceled,
-            colors.surfaceContainerHigh,
-            colors.onSurfaceVariant,
-        )
+        is TaskState.Running -> Triple(R.string.running, colors.accentSoft, colors.onAccentSoft)
+        is TaskState.Paused -> Triple(R.string.paused, colors.warningSoft, colors.warning)
+        is TaskState.Cancelling -> Triple(R.string.canceling, colors.surfaceSunken, colors.textSecondary)
+        is TaskState.Succeeded -> Triple(R.string.completed, colors.successSoft, colors.success)
+        is TaskState.Failed -> Triple(R.string.failed, colors.dangerSoft, colors.danger)
+        is TaskState.Cancelled -> Triple(R.string.task_canceled, colors.surfaceSunken, colors.textSecondary)
     }
-    Surface(
-        shape = CircleShape,
-        color = container,
+    AnmicanBadge(
+        text = stringResource(labelRes),
+        containerColor = container,
         contentColor = content,
-    ) {
-        Text(
-            stringResource(labelRes),
-            Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-        )
-    }
+    )
 }

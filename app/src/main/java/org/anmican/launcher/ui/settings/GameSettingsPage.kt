@@ -10,17 +10,23 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,17 +39,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import org.anmican.launcher.ui.SceneDropdownMenu as DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +57,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -74,7 +75,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -96,9 +96,9 @@ import org.anmican.launcher.game.InstanceGameSettingsData
 import org.anmican.launcher.game.MemoryPolicy
 import org.anmican.launcher.game.PreTouchPolicy
 import org.anmican.launcher.game.effectiveRenderScale
-import org.anmican.launcher.game.sidePadding
 import org.anmican.launcher.game.launch.JvmArguments
 import org.anmican.launcher.game.launch.JvmMemory
+import org.anmican.launcher.game.sidePadding
 import org.anmican.launcher.settings.GameSettings
 import org.anmican.launcher.settings.InstanceSettings
 import org.anmican.launcher.settings.InstanceSettingsData
@@ -106,12 +106,24 @@ import org.anmican.launcher.settings.RuntimeGameSettings
 import org.anmican.launcher.settings.Settings
 import org.anmican.launcher.settings.sidePadding
 import org.anmican.launcher.ui.Panel
+import org.anmican.launcher.ui.SceneDropdownMenu as DropdownMenu
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanCard
+import org.anmican.launcher.ui.components.AnmicanTactileCard
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.components.HorizontalSlidingSelector
+import org.anmican.launcher.ui.components.PressWeight
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.utils.DeviceMemory
 import org.anmican.launcher.utils.SidePadding
 import org.anmican.launcher.version.GameInstance
 import org.anmican.launcher.version.metadata.MinecraftVersion
 import org.anmican.launcher.version.metadata.VersionRuleContext
 import org.anmican.overlay.model.OverlayDisplaySettings
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.TextField
 
 private data class MemoryPreview(
     val memory: DeviceMemory.Ram?,
@@ -140,7 +152,11 @@ internal fun DefaultGameSettingsPage(calibrate: () -> Unit) {
     val defaults = remember { Settings.data.map { it.game }.distinctUntilChanged() }
     val state = defaults.collectAsStateWithLifecycle(initialValue = null).value
     if (state == null) {
-        Text(stringResource(R.string.loading_settings))
+        Text(
+            stringResource(R.string.loading_settings),
+            style = MaterialTheme.typography.bodySmall,
+            color = AnmicanTheme.colors.textSecondary,
+        )
         return
     }
     GameSettingsPage(state, calibrate = calibrate)
@@ -190,10 +206,8 @@ internal fun InstanceSettingsPage(instance: GameInstance?) {
     val result by pages.collectAsStateWithLifecycle(initialValue = null)
     val page = result?.getOrNull()
     if (page == null) {
-        androidx.compose.foundation.layout.Box(Modifier.padding(top = 54.dp)) {
-            SettingsUnavailable(
-                result?.exceptionOrNull()
-            )
+        Box(Modifier.padding(top = 52.dp)) {
+            SettingsUnavailable(result?.exceptionOrNull())
         }
         return
     }
@@ -202,7 +216,12 @@ internal fun InstanceSettingsPage(instance: GameInstance?) {
 
 @Composable
 private fun SettingsUnavailable(error: Throwable?) {
-    Text(error?.let { stringResource(R.string.game_settings_read_error, it.message.orEmpty()) } ?: stringResource(R.string.loading_settings))
+    Text(
+        error?.let { stringResource(R.string.game_settings_read_error, it.message.orEmpty()) }
+            ?: stringResource(R.string.loading_settings),
+        style = MaterialTheme.typography.bodySmall,
+        color = AnmicanTheme.colors.textSecondary,
+    )
 }
 
 @Composable
@@ -214,6 +233,7 @@ private fun GameSettingsPage(
 ) {
     val context = LocalContext.current
     val scope = LocalLifecycleOwner.current.lifecycleScope
+    val colors = AnmicanTheme.colors
     val local = page?.local
     val overrides = page?.overrides
     val fallbackMemory = overrides != null && overrides.memory == null
@@ -221,18 +241,28 @@ private fun GameSettingsPage(
     LaunchedEffect(page?.instance) { preview = previewMemory(context, page?.instance) }
     val scroll = rememberScrollState()
     val fallbackLabel = stringResource(R.string.use_global_settings)
+
     val fields: @Composable ColumnScope.() -> Unit = {
         if (page != null) InstanceComponents(page)
         Panel {
-            Text(stringResource(R.string.max_jvm_heap), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.max_jvm_heap),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+            )
             val memory = (state.memory as? MemoryPolicy.Fixed)?.mib
-            if (local != null) FallbackChip(
-                fallbackLabel,
-                memory?.let { "$it MiB" } ?: stringResource(R.string.automatic_recommended),
-                fallbackMemory) {
-                scope.launch { local.updateData { it.copy(game = it.game.copy(memory = null)) } }
-            }
-            MemorySetting(memory, fallbackMemory, preview) { value ->
+            MemorySetting(
+                savedXmx = memory,
+                usingGlobal = fallbackMemory,
+                globalLabel = if (local != null) {
+                    val value = memory?.let { "$it MiB" } ?: stringResource(R.string.automatic_recommended)
+                    "$fallbackLabel · $value"
+                } else null,
+                preview = preview,
+                onSelectGlobal = if (local != null) ({
+                    scope.launch { local.updateData { it.copy(game = it.game.copy(memory = null)) } }
+                }) else null,
+            ) { value ->
                 val policy = value?.let { MemoryPolicy.Fixed(it) } ?: MemoryPolicy.Auto
                 scope.launch {
                     if (local != null) local.updateData { it.copy(game = it.game.copy(memory = policy)) }
@@ -248,10 +278,12 @@ private fun GameSettingsPage(
             }
         }
         if (page != null) {
-            TextButton(
-                enabled = page.overrides != InstanceGameSettingsData() ||
-                    page.settings.jreId != null ||
-                    page.settings.vulkanId != null,
+            val hasOverrides = page.overrides != InstanceGameSettingsData() ||
+                page.settings.jreId != null ||
+                page.settings.vulkanId != null
+            AnmicanTextButton(
+                enabled = hasOverrides,
+                contentColor = colors.danger,
                 onClick = {
                     scope.launch {
                         page.local.updateData {
@@ -264,9 +296,7 @@ private fun GameSettingsPage(
                     }
                 },
             ) {
-                Text(
-                    stringResource(R.string.reset_all_version_settings)
-                )
+                Text(stringResource(R.string.reset_all_version_settings))
             }
         }
     }
@@ -275,12 +305,25 @@ private fun GameSettingsPage(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(scroll),
-            verticalArrangement = Arrangement.spacedBy(12.dp), content = fields
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = fields,
         )
     } else {
-        org.anmican.launcher.ui.InstancePage(stringResource(R.string.launch_settings), versionId, scroll, summary = {
-            Panel { Text(versionId, style = MaterialTheme.typography.titleMedium) }
-        }, content = fields)
+        org.anmican.launcher.ui.InstancePage(
+            title = stringResource(R.string.launch_settings),
+            name = versionId,
+            scroll = scroll,
+            summary = {
+                Panel {
+                    Text(
+                        versionId,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary,
+                    )
+                }
+            },
+            content = fields,
+        )
     }
 }
 
@@ -323,9 +366,7 @@ private fun InstanceComponents(page: InstanceEditor) {
                 statusText = (effectiveJre as? JreResolution.Failed)?.let { failed ->
                     if (failed.detail != null && failed.detail != currentJreTitle) {
                         listOfNotNull(failed.summary, failed.detail).joinToString(" · ")
-                    } else {
-                        failed.summary
-                    }
+                    } else failed.summary
                 },
                 missingLabel = stringResource(R.string.pinned_jre_missing),
                 options = jreState.items.map { item ->
@@ -377,29 +418,48 @@ private fun InstanceComponents(page: InstanceEditor) {
 @Composable
 private fun CollapsibleSettings(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth().clickable { expanded = !expanded }
-                    .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Icon(
-                    painterResource(R.drawable.ic_down),
-                    stringResource(if (expanded) R.string.collapse else R.string.expand),
-                    Modifier.rotate(if (expanded) 180f else 0f),
-                    tint = colors.onSurfaceVariant,
-                )
-            }
-            if (expanded) {
-                Column(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    content = content,
-                )
-            }
+    val colors = AnmicanTheme.colors
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f),
+        label = "collapseChevron",
+    )
+    AnmicanCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(title),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+            )
+            Icon(
+                painterResource(R.drawable.ic_down),
+                stringResource(if (expanded) R.string.collapse else R.string.expand),
+                Modifier
+                    .size(20.dp)
+                    .rotate(rotation),
+                tint = colors.textSecondary,
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(spring(dampingRatio = 0.86f, stiffness = 440f)) + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
         }
     }
 }
@@ -407,69 +467,88 @@ private fun CollapsibleSettings(@StringRes title: Int, content: @Composable Colu
 @Composable
 private fun AdvancedJvmSettings(state: GameSettingsData, page: InstanceEditor?) {
     val scope = LocalLifecycleOwner.current.lifecycleScope
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     val local = page?.local
     val inheritGc = page != null && page.overrides.garbageCollector == null
     val inheritPreTouch = page != null && page.overrides.preTouch == null
     val saved = page?.overrides?.customJvmArgs.orEmpty()
-    // Keep unsaved edits while the section is closed.
     var draft by rememberSaveable(page?.instance?.id, saved) { mutableStateOf(saved) }
+
     CollapsibleSettings(R.string.advanced_jvm_settings) {
-        Text(stringResource(R.string.game_gc_title), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (local != null) FallbackChip(
-                stringResource(R.string.use_global_settings),
-                stringResource(state.garbageCollector.labelRes()),
-                inheritGc,
-            ) {
-                scope.launch { local.updateData { it.copy(game = it.game.copy(garbageCollector = null)) } }
-            }
-            GarbageCollector.entries.forEach { collector ->
-                FilterChip(
-                    selected = !inheritGc && state.garbageCollector == collector,
-                    onClick = {
-                        scope.launch {
-                            if (local != null) local.updateData {
-                                it.copy(game = it.game.copy(garbageCollector = collector))
-                            } else Settings.updateData {
-                                it.copy(game = it.game.copy(garbageCollector = collector))
-                            }
+        Text(stringResource(R.string.game_gc_title), style = type.titleSmall, color = colors.textPrimary)
+        val gcOptions = buildList<GarbageCollector?> {
+            if (local != null) add(null)
+            addAll(GarbageCollector.entries)
+        }
+        val selectedGcIdx = if (local != null && inheritGc) 0
+        else gcOptions.indexOf(state.garbageCollector).coerceAtLeast(0)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            HorizontalSlidingSelector(
+                items = gcOptions,
+                selectedIndex = selectedGcIdx,
+                onSelect = { _, collector ->
+                    scope.launch {
+                        if (local != null) local.updateData {
+                            it.copy(game = it.game.copy(garbageCollector = collector))
+                        } else if (collector != null) Settings.updateData {
+                            it.copy(game = it.game.copy(garbageCollector = collector))
                         }
-                    },
-                    label = { Text(stringResource(collector.labelRes())) },
-                )
+                    }
+                },
+                itemHeight = 32.dp,
+            ) { collector, _ ->
+                val text = if (collector == null) {
+                    stringResource(R.string.use_global_settings)
+                } else {
+                    stringResource(collector.labelRes())
+                }
+                Text(text, style = type.labelLarge, maxLines = 1)
             }
         }
-        Text(stringResource(state.garbageCollector.descriptionRes()), style = MaterialTheme.typography.bodySmall)
-        HorizontalDivider()
-        Text("AlwaysPreTouch", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (local != null) FallbackChip(
-                stringResource(R.string.use_global_settings),
-                stringResource(state.preTouch.labelRes()),
-                inheritPreTouch,
-            ) {
-                scope.launch { local.updateData { it.copy(game = it.game.copy(preTouch = null)) } }
-            }
-            PreTouchPolicy.entries.forEach { policy ->
-                FilterChip(
-                    selected = !inheritPreTouch && state.preTouch == policy,
-                    onClick = {
-                        scope.launch {
-                            if (local != null) local.updateData {
-                                it.copy(game = it.game.copy(preTouch = policy))
-                            } else Settings.updateData {
-                                it.copy(game = it.game.copy(preTouch = policy))
-                            }
+        Text(
+            stringResource(state.garbageCollector.descriptionRes()),
+            style = type.bodySmall,
+            color = colors.textSecondary,
+        )
+
+        HorizontalDivider(color = colors.border)
+
+        Text("AlwaysPreTouch", style = type.titleSmall, color = colors.textPrimary)
+        val preTouchOptions = buildList<PreTouchPolicy?> {
+            if (local != null) add(null)
+            addAll(PreTouchPolicy.entries)
+        }
+        val selectedPtIdx = if (local != null && inheritPreTouch) 0
+        else preTouchOptions.indexOf(state.preTouch).coerceAtLeast(0)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            HorizontalSlidingSelector(
+                items = preTouchOptions,
+                selectedIndex = selectedPtIdx,
+                onSelect = { _, policy ->
+                    scope.launch {
+                        if (local != null) local.updateData {
+                            it.copy(game = it.game.copy(preTouch = policy))
+                        } else if (policy != null) Settings.updateData {
+                            it.copy(game = it.game.copy(preTouch = policy))
                         }
-                    },
-                    label = { Text(stringResource(policy.labelRes())) },
-                )
+                    }
+                },
+                itemHeight = 32.dp,
+            ) { policy, _ ->
+                val text = if (policy == null) {
+                    stringResource(R.string.use_global_settings)
+                } else {
+                    stringResource(policy.labelRes())
+                }
+                Text(text, style = type.labelLarge, maxLines = 1)
             }
         }
-        Text(stringResource(R.string.pre_touch_hint), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.pre_touch_hint), style = type.bodySmall, color = colors.textSecondary)
+
         if (local != null) {
-            HorizontalDivider()
-            Text(stringResource(R.string.custom_jvm_arguments), style = MaterialTheme.typography.titleSmall)
+            HorizontalDivider(color = colors.border)
+            Text(stringResource(R.string.custom_jvm_arguments), style = type.titleSmall, color = colors.textPrimary)
             CustomJvmArgsSetting(saved, draft, { draft = it }) { value ->
                 scope.launch { local.updateData { it.copy(game = it.game.copy(customJvmArgs = value)) } }
             }
@@ -501,10 +580,13 @@ private fun GarbageCollector.descriptionRes(): Int = when (this) {
 @Composable
 private fun GlobalDisplaySettings(state: GameSettingsData, calibrate: () -> Unit) {
     val scope = LocalLifecycleOwner.current.lifecycleScope
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     val runtimeSettings by RuntimeGameSettings.data.collectAsStateWithLifecycle(initialValue = null)
     val useRuntimeDisplay = runtimeSettings?.displaySettingsMigrated == true
     val sidePadding = if (useRuntimeDisplay) runtimeSettings!!.sidePadding else state.sidePadding
     val renderScale = if (useRuntimeDisplay) runtimeSettings!!.effectiveRenderScale else state.effectiveRenderScale
+
     StepSlider(
         label = stringResource(R.string.render_scale),
         saved = renderScale,
@@ -520,55 +602,82 @@ private fun GlobalDisplaySettings(state: GameSettingsData, calibrate: () -> Unit
             }
         }
     }
+
     val padding = (sidePadding as? SidePadding.Fixed)?.let { "${it.px} px" } ?: stringResource(R.string.auto)
-    TextButton(onClick = calibrate) { Text(stringResource(R.string.side_padding_summary, padding)) }
-    if (sidePadding is SidePadding.Fixed) {
-        TextButton(onClick = {
-            scope.launch {
-                RuntimeGameSettings.updateData {
-                    it.copy(displaySettingsMigrated = true, sidePaddingPx = null)
-                }
-            }
-        }) { Text(stringResource(R.string.restore_automatic_padding)) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AnmicanButton(
+            onClick = calibrate,
+            primary = false,
+            minHeight = 36.dp,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        ) { Text(stringResource(R.string.side_padding_summary, padding), style = type.labelLarge) }
+        if (sidePadding is SidePadding.Fixed) {
+            AnmicanTextButton(
+                onClick = {
+                    scope.launch {
+                        RuntimeGameSettings.updateData {
+                            it.copy(displaySettingsMigrated = true, sidePaddingPx = null)
+                        }
+                    }
+                },
+                contentColor = colors.textSecondary,
+            ) { Text(stringResource(R.string.restore_automatic_padding)) }
+        }
     }
-    androidx.compose.material3.HorizontalDivider()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.show_keyboard_automatically_in_game), Modifier.weight(1f))
-        androidx.compose.material3.Switch(state.autoShowKeyboard, { enabled ->
+
+    HorizontalDivider(color = colors.border)
+
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            stringResource(R.string.show_keyboard_automatically_in_game),
+            Modifier.weight(1f),
+            style = type.titleSmall,
+            color = colors.textPrimary,
+        )
+        Switch(state.autoShowKeyboard, { enabled ->
             scope.launch { Settings.updateData { it.copy(game = it.game.copy(autoShowKeyboard = enabled)) } }
         })
     }
-    Text(stringResource(R.string.map_back_to_esc), style = MaterialTheme.typography.titleSmall)
+
+    Text(stringResource(R.string.map_back_to_esc), style = type.titleSmall, color = colors.textPrimary)
     Text(
         when {
             Build.VERSION.SDK_INT >= GameBackPolicy.API_CALLBACK_DEFAULT_ON ->
                 stringResource(R.string.modern_back_hint)
-
             Build.VERSION.SDK_INT >= GameBackPolicy.API_CALLBACK_INTRODUCED ->
                 stringResource(R.string.back_test_hint)
-
             else -> stringResource(R.string.legacy_back_hint)
         },
-        style = MaterialTheme.typography.bodySmall,
+        style = type.bodySmall,
+        color = colors.textSecondary,
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            Triple(BackKeyMode.Auto, stringResource(R.string.auto), true),
-            Triple(
-                BackKeyMode.Callback,
-                stringResource(R.string.new_callback),
-                Build.VERSION.SDK_INT >= GameBackPolicy.API_CALLBACK_INTRODUCED
-            ),
-            Triple(BackKeyMode.Legacy, stringResource(R.string.legacy_back_key), true),
-        ).forEach { [mode, label, supported] ->
-            FilterChip(
-                selected = runtimeSettings?.backKeyMode == mode,
-                enabled = supported && runtimeSettings != null,
-                onClick = {
+    val backModes = listOf(
+        Triple(BackKeyMode.Auto, stringResource(R.string.auto), true),
+        Triple(
+            BackKeyMode.Callback,
+            stringResource(R.string.new_callback),
+            Build.VERSION.SDK_INT >= GameBackPolicy.API_CALLBACK_INTRODUCED,
+        ),
+        Triple(BackKeyMode.Legacy, stringResource(R.string.legacy_back_key), true),
+    )
+    val selectedBackIdx = backModes.indexOfFirst { it.first == runtimeSettings?.backKeyMode }.coerceAtLeast(0)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        HorizontalSlidingSelector(
+            items = backModes,
+            selectedIndex = selectedBackIdx,
+            enabled = runtimeSettings != null,
+            onSelect = { _, (mode, _, supported) ->
+                if (supported && runtimeSettings != null) {
                     scope.launch { RuntimeGameSettings.updateData { it.copy(backKeyMode = mode) } }
-                },
-                label = { Text(label) },
-            )
+                }
+            },
+            itemHeight = 32.dp,
+        ) { (_, label, _), _ ->
+            Text(label, style = type.labelLarge, maxLines = 1)
         }
     }
 }
@@ -584,90 +693,99 @@ private fun StepSlider(
     description: String,
     onSave: (Float) -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
     val intervals = ((range.endInclusive - range.start) / step).roundToInt()
     fun snap(raw: Float) = (range.start + ((raw - range.start) / step).roundToInt() * step)
         .coerceIn(range)
 
     var value by remember(saved) { mutableFloatStateOf(saved) }
-    val sliderState = remember(range, intervals) {
-        SliderState(value = saved, trackRange = range, steps = (intervals - 1).coerceAtLeast(0))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+            Text(format(value), style = MaterialTheme.typography.labelLarge, color = colors.accent)
+        }
+        Slider(
+            value = value,
+            onValueChange = { value = snap(it) },
+            onValueChangeFinished = { if (value != saved) onSave(value) },
+            valueRange = range,
+            steps = (intervals - 1).coerceAtLeast(0),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
     }
-    sliderState.value = value
-    Text("$label · ${format(value)}")
-    Slider(
-        state = sliderState,
-        onValueChange = { value = snap(it) },
-        onValueChangeFinished = { if (value != saved) onSave(value) },
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Text(description, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
 private fun CustomJvmArgsSetting(
-    saved: String, draft: String, onEdit: (String) -> Unit, onSave: (String?) -> Unit,
+    saved: String,
+    draft: String,
+    onEdit: (String) -> Unit,
+    onSave: (String?) -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
     val normalized = draft.trim()
     val parsed = remember(draft) { runCatching { JvmArguments.parseCustomArgs(draft) } }
     val error = parsed.exceptionOrNull()?.message
     val count = parsed.getOrNull()?.size ?: 0
     val modified = normalized != saved
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        TextField(
             value = draft,
             onValueChange = onEdit,
             minLines = 2,
             maxLines = 6,
-            placeholder = { Text(stringResource(R.string.jvm_argument_example)) },
-            isError = error != null,
-            supportingText = {
-                Text(
-                    error ?: if (count > 0) {
-                        stringResource(R.string.parsed_arguments_hint, count)
-                    } else {
-                        stringResource(R.string.argument_syntax_hint)
-                    }
-                )
-            },
+            label = stringResource(R.string.jvm_argument_example),
+            useLabelAsPlaceholder = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        Text(
+            error ?: if (count > 0) {
+                stringResource(R.string.parsed_arguments_hint, count)
+            } else {
+                stringResource(R.string.argument_syntax_hint)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (error != null) colors.danger else colors.textSecondary,
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(
+            AnmicanButton(
                 enabled = modified && error == null,
+                minHeight = 34.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 onClick = {
                     onEdit(normalized)
                     onSave(normalized.ifEmpty { null })
                 },
-            ) {
-                Text(stringResource(R.string.save))
-            }
+            ) { Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge) }
             if (draft.isNotEmpty() || saved.isNotEmpty()) {
-                TextButton(
+                AnmicanTextButton(
+                    contentColor = colors.textSecondary,
                     onClick = {
                         onEdit("")
                         if (saved.isNotEmpty()) onSave(null)
                     },
-                ) {
-                    Text(stringResource(R.string.clear))
-                }
+                ) { Text(stringResource(R.string.clear)) }
             }
         }
     }
 }
 
 @Composable
-private fun FallbackChip(label: String, value: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(if (selected) "$label · $value" else label) })
-}
-
-@Composable
 private fun MemorySetting(
-    savedXmx: Int?, usingGlobal: Boolean, preview: MemoryPreview?,
-    onChange: (Int?) -> Unit
+    savedXmx: Int?,
+    usingGlobal: Boolean,
+    globalLabel: String?,
+    preview: MemoryPreview?,
+    onSelectGlobal: (() -> Unit)?,
+    onChange: (Int?) -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     val minManualXmx = JvmMemory.MANUAL_MINIMUM_MB
     val recommendation = preview?.recommendation
     val recommended = recommendation?.getOrNull()
@@ -676,25 +794,40 @@ private fun MemorySetting(
         memory?.let { JvmMemory.manualLimitMb(it.totalMb, it.lowMemoryThresholdMb) } ?: 0
     val normalizedXmx = savedXmx?.let { JvmMemory.normalizeManual(it, maxManualXmx) }
     var jvmXmx by rememberSaveable(normalizedXmx, maxManualXmx) {
-        mutableIntStateOf(
-            normalizedXmx ?: 0
-        )
+        mutableIntStateOf(normalizedXmx ?: 0)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !usingGlobal && savedXmx == null, onClick = { onChange(null) },
-                label = { Text(stringResource(R.string.automatic_recommended)) }
-            )
-            FilterChip(
-                selected = !usingGlobal && savedXmx != null,
-                onClick = {
-                    if (usingGlobal || savedXmx == null) {
-                        onChange(normalizedXmx ?: minOf(JvmMemory.DEFAULT_MAXIMUM_MB, maxManualXmx))
+
+    val modes = buildList {
+        if (onSelectGlobal != null && globalLabel != null) add("global" to globalLabel)
+        add("auto" to stringResource(R.string.automatic_recommended))
+        add("manual" to stringResource(R.string.manual))
+    }
+    val selectedModeIdx = when {
+        onSelectGlobal != null && usingGlobal -> 0
+        savedXmx == null -> modes.indexOfFirst { it.first == "auto" }
+        else -> modes.indexOfFirst { it.first == "manual" }
+    }.coerceAtLeast(0)
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            HorizontalSlidingSelector(
+                items = modes,
+                selectedIndex = selectedModeIdx,
+                onSelect = { _, (key, _) ->
+                    when (key) {
+                        "global" -> onSelectGlobal?.invoke()
+                        "auto" -> onChange(null)
+                        "manual" -> {
+                            if (maxManualXmx >= minManualXmx && (usingGlobal || savedXmx == null)) {
+                                onChange(normalizedXmx ?: minOf(JvmMemory.DEFAULT_MAXIMUM_MB, maxManualXmx))
+                            }
+                        }
                     }
                 },
-                label = { Text(stringResource(R.string.manual)) }, enabled = maxManualXmx >= minManualXmx
-            )
+                itemHeight = 32.dp,
+            ) { (_, label), _ ->
+                Text(label, style = type.labelLarge, maxLines = 1)
+            }
         }
         if (savedXmx == null) {
             val message = if (recommended == null) {
@@ -702,43 +835,44 @@ private fun MemorySetting(
             } else {
                 stringResource(R.string.estimated_heap_limit, recommended)
             }
-            Text(message, style = MaterialTheme.typography.bodySmall)
+            Text(message, style = type.bodySmall, color = colors.textSecondary)
         } else if (normalizedXmx == null) {
             Text(
-                if (preview == null) stringResource(R.string.calculating_heap_limit) else stringResource(R.string.cannot_determine_the_available_heap_range),
-                style = MaterialTheme.typography.bodySmall
+                if (preview == null) stringResource(R.string.calculating_heap_limit)
+                else stringResource(R.string.cannot_determine_the_available_heap_range),
+                style = type.bodySmall,
+                color = colors.textSecondary,
             )
         } else {
-            Text(stringResource(R.string.heap_limit, jvmXmx))
+            Text(
+                stringResource(R.string.heap_limit, jvmXmx),
+                style = type.titleSmall,
+                color = colors.accent,
+            )
             if (maxManualXmx > minManualXmx) {
-                val sliderState = remember(maxManualXmx) {
-                    SliderState(
-                        value = jvmXmx.toFloat(),
-                        trackRange = minManualXmx.toFloat()..maxManualXmx.toFloat(),
-                        steps = (maxManualXmx - minManualXmx) / JvmMemory.MANUAL_STEP_MB - 1,
-                    )
-                }
-                sliderState.value = jvmXmx.toFloat()
+                val steps = ((maxManualXmx - minManualXmx) / JvmMemory.MANUAL_STEP_MB - 1).coerceAtLeast(0)
                 Slider(
-                    state = sliderState,
+                    value = jvmXmx.toFloat().coerceIn(minManualXmx.toFloat(), maxManualXmx.toFloat()),
                     onValueChange = {
-                        jvmXmx =
-                            checkNotNull(JvmMemory.normalizeManual(it.roundToInt(), maxManualXmx))
+                        jvmXmx = checkNotNull(JvmMemory.normalizeManual(it.roundToInt(), maxManualXmx))
                     },
                     onValueChangeFinished = {
                         if (jvmXmx != normalizedXmx) onChange(jvmXmx)
-                        jvmXmx = normalizedXmx ?: 0
+                        jvmXmx = normalizedXmx
                     },
+                    valueRange = minManualXmx.toFloat()..maxManualXmx.toFloat(),
+                    steps = steps,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("$minManualXmx MiB", style = MaterialTheme.typography.bodySmall)
-                    Text("$maxManualXmx MiB", style = MaterialTheme.typography.bodySmall)
+                    Text("$minManualXmx MiB", style = type.bodySmall, color = colors.textTertiary)
+                    Text("$maxManualXmx MiB", style = type.bodySmall, color = colors.textTertiary)
                 }
             }
             Text(
                 stringResource(R.string.initial_heap_hint),
-                style = MaterialTheme.typography.bodySmall
+                style = type.bodySmall,
+                color = colors.textSecondary,
             )
         }
         val budget = preview?.budget
@@ -755,15 +889,15 @@ private fun MemoryUsageBar(memory: DeviceMemory.Ram, budget: JvmMemory.HeapBudge
     val threshold = memory.lowMemoryThresholdMb.coerceAtMost(memory.availableMb)
     val game = (gameMb ?: 0).coerceAtMost(budget.totalMb)
     val remaining = memory.availableMb - threshold + budget.swapMb - game
-    val colors = MaterialTheme.colorScheme
-    val usedColor = colors.primary
-    val thresholdColor = colors.tertiary
-    val gameColor = colors.primary.copy(alpha = 0.48f)
+    val colors = AnmicanTheme.colors
+    val usedColor = colors.accent
+    val thresholdColor = colors.warning
+    val gameColor = colors.accent.copy(alpha = 0.42f)
     val segments = listOf(
         used to usedColor,
         threshold to thresholdColor,
         game to gameColor,
-        remaining to colors.surfaceContainerHighest,
+        remaining to colors.surfaceSunken,
     )
     val labels = listOf(
         Triple(stringResource(R.string.used), "$used MiB", usedColor),
@@ -771,46 +905,43 @@ private fun MemoryUsageBar(memory: DeviceMemory.Ram, budget: JvmMemory.HeapBudge
         Triple(stringResource(R.string.game_heap_limit), gameMb?.let { "$it MiB" } ?: "—", gameColor),
     )
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val swap = if (budget.swapMb > 0) stringResource(R.string.includes_mib_swap, budget.swapMb) else ""
             Text(
                 stringResource(R.string.physical_memory, memory.totalMb, swap),
-                style = MaterialTheme.typography.labelMedium
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textSecondary,
             )
             Row(
                 Modifier
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(colors.surfaceContainerHighest)
+                    .background(colors.surfaceSunken),
             ) {
-                segments.forEach { [amount, color] ->
+                segments.forEach { (amount, color) ->
                     if (amount > 0) {
                         Spacer(
                             Modifier
                                 .weight(amount.toFloat())
                                 .fillMaxHeight()
-                                .background(color)
+                                .background(color),
                         )
                     }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                labels.forEach { [label, value, color] ->
+                labels.forEach { (label, value, color) ->
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(
                             Modifier
-                                .padding(top = 3.dp)
+                                .padding(top = 4.dp)
                                 .size(8.dp)
-                                .background(color, RoundedCornerShape(2.dp))
+                                .background(color, RoundedCornerShape(2.5.dp)),
                         )
                         Column {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant
-                            )
-                            Text(value, style = MaterialTheme.typography.bodySmall)
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Text(value, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                         }
                     }
                 }
@@ -818,7 +949,8 @@ private fun MemoryUsageBar(memory: DeviceMemory.Ram, budget: JvmMemory.HeapBudge
             if (gameMb != null && gameMb > game) {
                 Text(
                     stringResource(R.string.heap_over_budget, gameMb - game),
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.warning,
                 )
             }
         }
@@ -844,36 +976,46 @@ private fun ComponentPicker(
     onSelect: (String?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
+    val colors = AnmicanTheme.colors
     val current = options.firstOrNull { it.id == selectedId }
     val missing = selectedId != null && current == null
     val value = if (selectedId == null) autoLabel else current?.title ?: missingLabel
     Box(modifier) {
-        Surface(
+        AnmicanTactileCard(
             onClick = { expanded = true },
-            shape = MaterialTheme.shapes.medium,
-            color = colors.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
+            weight = PressWeight.Card,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                     Text(
                         value,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (missing) colors.error else colors.onSurfaceVariant,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (missing) colors.danger else colors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (!missing && statusText != null) {
-                        Text(statusText, style = MaterialTheme.typography.bodySmall, color = colors.error,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.danger,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-                Icon(painterResource(R.drawable.ic_down), null, tint = colors.onSurfaceVariant)
+                Icon(
+                    painterResource(R.drawable.ic_down),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = colors.textTertiary,
+                )
             }
         }
         DropdownMenu(
@@ -882,9 +1024,15 @@ private fun ComponentPicker(
             modifier = Modifier.heightIn(max = 280.dp),
         ) {
             DropdownMenuItem(
-                text = { Text(autoLabel) },
+                text = { Text(autoLabel, color = colors.textPrimary) },
                 trailingIcon = if (selectedId == null) {
-                    { Icon(painterResource(R.drawable.ic_check), stringResource(R.string.selected_component)) }
+                    {
+                        Icon(
+                            painterResource(R.drawable.ic_check),
+                            stringResource(R.string.selected_component),
+                            tint = colors.accent,
+                        )
+                    }
                 } else null,
                 onClick = { expanded = false; onSelect(null) },
             )
@@ -892,17 +1040,24 @@ private fun ComponentPicker(
                 DropdownMenuItem(
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(option.title)
+                            Text(option.title, color = colors.textPrimary)
                             option.subtitle?.let { subtitle ->
                                 Text(
-                                    subtitle, style = MaterialTheme.typography.bodySmall,
-                                    color = if (option.isError) colors.error else colors.onSurfaceVariant,
+                                    subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (option.isError) colors.danger else colors.textSecondary,
                                 )
                             }
                         }
                     },
                     trailingIcon = if (option.id == selectedId) {
-                        { Icon(painterResource(R.drawable.ic_check), stringResource(R.string.selected_component)) }
+                        {
+                            Icon(
+                                painterResource(R.drawable.ic_check),
+                                stringResource(R.string.selected_component),
+                                tint = colors.accent,
+                            )
+                        }
                     } else null,
                     onClick = { expanded = false; onSelect(option.id) },
                 )

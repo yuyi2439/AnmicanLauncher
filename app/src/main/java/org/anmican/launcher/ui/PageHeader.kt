@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,30 +38,51 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.anmican.launcher.R
+import org.anmican.launcher.ui.components.AnmicanIconButton
+import org.anmican.launcher.ui.theme.AnmicanTheme
 
-internal val LocalMenuWidth = staticCompositionLocalOf { 258.dp }
+internal val LocalMenuWidth = staticCompositionLocalOf { 90.dp }
 
 @Composable
 internal fun PageHeader(
     back: Boolean,
     minWidth: Int,
-    content: @Composable RowScope.(Boolean) -> Unit
+    content: @Composable RowScope.(Boolean) -> Unit,
 ) {
+    val navigator = LocalNavigator.current
+    val showBack = back && navigator.canGoBack
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val start = if (back) 48.dp else 0.dp
-        val available = maxWidth - LocalMenuWidth.current - start
+        val reservedEnd = LocalMenuWidth.current
+        val available = maxWidth - reservedEnd
         val wrap = available < minWidth.dp
         val space = if (wrap) maxWidth else available
         Row(
             Modifier
-                .padding(start = if (wrap) 0.dp else start, top = if (wrap) 52.dp else 0.dp)
+                .padding(top = if (wrap) 44.dp else 0.dp)
                 .width(space)
-                .height(48.dp),
+                .height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (showBack) {
+                AnmicanIconButton(
+                    onClick = navigator::back,
+                    tonal = true,
+                    size = 36.dp,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.back),
+                        modifier = Modifier.size(18.dp),
+                        tint = AnmicanTheme.colors.textPrimary,
+                    )
+                }
+            }
             content(space >= 240.dp * LocalDensity.current.fontScale)
         }
     }
@@ -81,12 +104,13 @@ internal fun InstancePage(
     val eased = {
         FastOutSlowInEasing.transform(collapseFraction(scroll.value, minOf(height, maxTravel)))
     }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PageHeader(true, 110) { roomy ->
             if (roomy) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
+                    color = AnmicanTheme.colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -104,12 +128,12 @@ internal fun InstancePage(
                     Text(
                         "·",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = AnmicanTheme.colors.textSecondary,
                     )
                     Text(
                         name,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AnmicanTheme.colors.accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -124,6 +148,7 @@ internal fun InstancePage(
                             translationY = -t * 10.dp.toPx()
                         },
                         style = MaterialTheme.typography.titleMedium,
+                        color = AnmicanTheme.colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -135,7 +160,7 @@ internal fun InstancePage(
                             translationY = (1f - t) * 10.dp.toPx()
                         },
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AnmicanTheme.colors.accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

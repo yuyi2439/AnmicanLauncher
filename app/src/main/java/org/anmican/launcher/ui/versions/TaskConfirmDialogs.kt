@@ -9,7 +9,6 @@ package org.anmican.launcher.ui.versions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -18,7 +17,10 @@ import org.anmican.launcher.tasks.TaskSnapshot
 import org.anmican.launcher.tasks.TaskState
 import org.anmican.launcher.ui.LauncherUiState
 import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanTextButton
 import org.anmican.launcher.ui.tasks.TaskAction
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.version.InstallTaskLog
 import org.anmican.launcher.version.VanillaUpdate
 
@@ -70,12 +72,12 @@ internal fun VanillaUpdateConfirmation(
             Text(stringResource(R.string.vanilla_update_prompt, update.instanceId, update.summary.id.orEmpty()))
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = canConfirm) {
+            AnmicanButton(onClick = onConfirm, enabled = canConfirm) {
                 Text(stringResource(R.string.update_and_repair))
             }
         },
         dismissButton = {
-            TextButton(onClick = onSkip) {
+            AnmicanTextButton(onClick = onSkip, contentColor = AnmicanTheme.colors.textSecondary) {
                 Text(stringResource(R.string.skip_for_now))
             }
         },
@@ -89,15 +91,22 @@ internal fun MeteredNetworkDownloadDialog(
     onContinueOnMetered: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
     SceneAlertDialog(
         onDismissRequest = onWaitForWifi,
         title = { Text(stringResource(R.string.metered_network_title)) },
         text = { Text(stringResource(R.string.metered_network_download_prompt, taskTitle)) },
         confirmButton = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel_task)) }
-                TextButton(onClick = onWaitForWifi) { Text(stringResource(R.string.wait_for_wifi)) }
-                TextButton(onClick = onContinueOnMetered) { Text(stringResource(R.string.continue_on_metered)) }
+                AnmicanTextButton(onClick = onCancel, contentColor = colors.danger) {
+                    Text(stringResource(R.string.cancel_task))
+                }
+                AnmicanButton(onClick = onWaitForWifi, primary = false) {
+                    Text(stringResource(R.string.wait_for_wifi))
+                }
+                AnmicanButton(onClick = onContinueOnMetered) {
+                    Text(stringResource(R.string.continue_on_metered))
+                }
             }
         },
     )

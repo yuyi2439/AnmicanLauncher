@@ -124,6 +124,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)

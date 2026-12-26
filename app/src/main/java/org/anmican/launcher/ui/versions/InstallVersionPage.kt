@@ -6,63 +6,82 @@
 
 package org.anmican.launcher.ui.versions
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import org.anmican.launcher.ui.LocalNavigator
-import org.anmican.launcher.ui.PageHeader
-import org.anmican.launcher.ui.RefreshIconButton
-import org.anmican.launcher.ui.SceneAlertDialog
-import org.anmican.launcher.ui.tasks.rememberTaskOrigin
-import org.anmican.launcher.ui.tasks.taskOrigin
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.anmican.launcher.R
+import org.anmican.launcher.ui.LocalNavigator
+import org.anmican.launcher.ui.PageHeader
+import org.anmican.launcher.ui.RefreshIconButton
+import org.anmican.launcher.ui.SceneAlertDialog
+import org.anmican.launcher.ui.components.AnmicanButton
+import org.anmican.launcher.ui.components.AnmicanCard
+import org.anmican.launcher.ui.components.AnmicanShapes
+import org.anmican.launcher.ui.components.AnmicanTextButton
+import org.anmican.launcher.ui.components.HorizontalSlidingSelector
+import org.anmican.launcher.ui.components.PressWeight
+import org.anmican.launcher.ui.components.tactilePress
+import org.anmican.launcher.ui.tasks.rememberTaskOrigin
+import org.anmican.launcher.ui.tasks.taskOrigin
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.version.GameInstance
 import org.anmican.launcher.version.InstanceDirectorySnapshot
 import org.anmican.launcher.version.loader.ModLoaders
 import org.anmican.launcher.version.messageRes
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.RadioButton
+import top.yukonga.miuix.kmp.basic.TextField
+import org.anmican.launcher.ui.components.SquircleShape
 
 @Composable
 internal fun InstallVersionPage(
@@ -71,25 +90,34 @@ internal fun InstallVersionPage(
     vm: VersionInstallViewModel = viewModel(),
 ) {
     var showPacks by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val tabs = listOf("Minecraft", stringResource(R.string.pack_title))
+
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PageHeader(true, 260) {
-            FilterChip(
-                selected = !showPacks,
-                onClick = { showPacks = false },
-                label = { Text("Minecraft", maxLines = 1) },
-            )
-            FilterChip(
-                selected = showPacks,
-                onClick = { showPacks = true },
-                label = { Text(stringResource(R.string.pack_title), maxLines = 1) },
-            )
+            HorizontalSlidingSelector(
+                items = tabs,
+                selectedIndex = if (showPacks) 1 else 0,
+                onSelect = { idx, _ -> showPacks = idx == 1 },
+                itemHeight = 32.dp,
+            ) { label, _ ->
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.weight(1f))
             ImportPackButton(directory, snapshotReady)
         }
-        if (showPacks) {
-            PackBrowser(directory, snapshotReady)
-        } else {
-            MinecraftInstall(directory, snapshotReady, vm)
+        AnimatedContent(
+            targetState = showPacks,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
+            label = "install-tab",
+        ) { packs ->
+            if (packs) PackBrowser(directory, snapshotReady)
+            else MinecraftInstall(directory, snapshotReady, vm)
         }
     }
 }
@@ -101,6 +129,8 @@ private fun MinecraftInstall(
     vm: VersionInstallViewModel,
 ) {
     val navigator = LocalNavigator.current
+    val colors = AnmicanTheme.colors
+    val type = MaterialTheme.typography
     val installOrigin = rememberTaskOrigin()
     val state by vm.state.collectAsState()
     val nameError = when {
@@ -109,15 +139,21 @@ private fun MinecraftInstall(
             ?: R.string.name_already_in_use.takeIf { directory.isNameOccupied(state.instanceName) }
     }
     var showLog by rememberSaveable { mutableStateOf(false) }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Allow narrow split-screen windows to pan without squeezing the columns.
         val contentWidth = maxOf(maxWidth, 540.dp)
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).width(contentWidth).fillMaxHeight(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .width(contentWidth)
+                .fillMaxHeight(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             InstallPane(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     InstallHeading(1, stringResource(R.string.install_game_step), Modifier.weight(1f))
                     RefreshIconButton(
                         refreshing = state.loadingVersions,
@@ -130,7 +166,11 @@ private fun MinecraftInstall(
                 if (state.versions.isNotEmpty()) {
                     GameVersionPicker(state, vm)
                 } else if (!state.versionBusy && state.formError == null) {
-                    Text(stringResource(R.string.no_versions_hint))
+                    Text(
+                        stringResource(R.string.no_versions_hint),
+                        style = type.bodySmall,
+                        color = colors.textSecondary,
+                    )
                 }
             }
             InstallPane(Modifier.weight(0.95f)) {
@@ -140,97 +180,117 @@ private fun MinecraftInstall(
             InstallPane(Modifier.weight(1.1f)) {
                 InstallHeading(3, stringResource(R.string.install_summary))
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     state.installTarget?.let { target ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            VersionIcon(state.loader?.displayName, 26.dp)
+                            VersionIcon(state.loader?.displayName, 28.dp)
                             Column {
-                                Text(target.id.orEmpty(), style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    target.id.orEmpty(),
+                                    style = type.titleSmall,
+                                    color = colors.textPrimary,
+                                )
                                 Text(
                                     listOfNotNull(
                                         state.loader?.displayName ?: stringResource(R.string.vanilla),
                                         state.loaderBuild?.version,
                                     ).joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = type.bodySmall,
+                                    color = colors.textSecondary,
                                 )
                             }
                         }
-                        OutlinedTextField(
+                        TextField(
                             value = state.instanceName,
                             onValueChange = vm::setInstanceName,
-                            label = { Text(stringResource(R.string.instance_name)) },
+                            label = stringResource(R.string.instance_name),
                             singleLine = true,
                             enabled = !state.versionBusy,
-                            isError = snapshotReady && nameError != null,
-                            supportingText = if (nameError != null) ({ Text(stringResource(nameError)) }) else null,
-                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (nameError != null) {
+                            Text(
+                                stringResource(nameError),
+                                style = type.bodySmall,
+                                color = if (snapshotReady) colors.danger else colors.textSecondary,
+                            )
+                        }
                     }
                     if (state.loadingVersions && state.versions.isEmpty()) {
-                        Text(stringResource(R.string.loading_version_manifest), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(R.string.loading_version_manifest),
+                            style = type.bodySmall,
+                            color = colors.textSecondary,
+                        )
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     } else {
                         state.formError?.let {
                             Text(
                                 it,
-                                color = MaterialTheme.colorScheme.error,
+                                color = colors.danger,
                                 maxLines = 2,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = type.bodySmall,
                             )
                         }
                     }
                     if (state.log.isNotEmpty()) {
-                        TextButton(onClick = { showLog = true }) { Text(stringResource(R.string.version_lookup_log)) }
+                        AnmicanTextButton(onClick = { showLog = true }) {
+                            Text(stringResource(R.string.version_lookup_log))
+                        }
                     }
                 }
-                Button(
+                AnmicanButton(
                     onClick = {
                         installOrigin.capture()
                         if (vm.install()) navigator.dismissForTask()
                     },
                     enabled = state.canInstall && nameError == null,
+                    minHeight = 44.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .taskOrigin(installOrigin),
-                ) { Text(stringResource(R.string.install_this_version)) }
+                ) {
+                    Text(stringResource(R.string.install_this_version), style = type.labelLarge)
+                }
             }
         }
     }
+
     if (showLog) SceneAlertDialog(
         onDismissRequest = { showLog = false },
-        title = { Text(stringResource(R.string.version_lookup_log), style = MaterialTheme.typography.titleMedium) },
+        title = { Text(stringResource(R.string.version_lookup_log)) },
         text = {
-            LazyColumn {
+            LazyColumn(Modifier.heightIn(max = 260.dp)) {
                 items(state.log) {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text(it, style = type.bodySmall, color = colors.textSecondary)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { showLog = false }) { Text(stringResource(R.string.close)) } }
+        confirmButton = {
+            AnmicanButton(onClick = { showLog = false }, primary = false) {
+                Text(stringResource(R.string.close))
+            }
+        },
     )
 }
 
 @Composable
 private fun InstallPane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier.fillMaxHeight(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    AnmicanCard(
+        modifier = modifier.fillMaxHeight(),
+        contentPadding = PaddingValues(12.dp),
     ) {
         Column(
-            Modifier.fillMaxSize().padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
     }
@@ -238,15 +298,25 @@ private fun InstallPane(modifier: Modifier, content: @Composable ColumnScope.() 
 
 @Composable
 private fun InstallHeading(step: Int, title: String, modifier: Modifier = Modifier) {
+    val colors = AnmicanTheme.colors
     Row(
-        modifier.heightIn(min = 48.dp),
+        modifier.heightIn(min = 38.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-            Text(step.toString(), Modifier.padding(horizontal = 9.dp, vertical = 3.dp), style = MaterialTheme.typography.labelLarge)
+        Box(
+            modifier = Modifier
+                .clip(SquircleShape(8.dp))
+                .background(colors.accentSoft)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        ) {
+            Text(
+                step.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onAccentSoft,
+            )
         }
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
     }
 }
 
@@ -258,31 +328,28 @@ private fun GameVersionPicker(state: VersionInstallUiState, vm: VersionInstallVi
     val target = state.installTarget ?: return
     val channel = VersionChannel.entries.firstOrNull { it.type == target.type } ?: return
     val versions = channels.getValue(channel)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for ((option, entries) in channels) {
-            val title = when (option) {
-                VersionChannel.RELEASE -> R.string.install_releases
-                VersionChannel.SNAPSHOT -> R.string.install_snapshots
+    val channelList = VersionChannel.entries
+
+    HorizontalSlidingSelector(
+        items = channelList,
+        selectedIndex = channelList.indexOf(channel).coerceAtLeast(0),
+        onSelect = { _, option ->
+            val entries = channels.getValue(option)
+            if (option != channel && entries.isNotEmpty() && !state.versionBusy) {
+                vm.selectInstallTarget(entries.first())
             }
-            val active = channel == option
-            Surface(
-                modifier = Modifier.weight(1f),
-                selected = active,
-                enabled = entries.isNotEmpty() && !state.versionBusy,
-                onClick = { if (!active) vm.selectInstallTarget(entries.first()) },
-                shape = RoundedCornerShape(10.dp),
-                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Column(
-                    Modifier.heightIn(min = 44.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
-                }
-            }
+        },
+        enabled = !state.versionBusy,
+        fillWidth = true,
+        itemHeight = 32.dp,
+    ) { option, _ ->
+        val title = when (option) {
+            VersionChannel.RELEASE -> R.string.install_releases
+            VersionChannel.SNAPSHOT -> R.string.install_snapshots
         }
+        Text(stringResource(title), style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
+
     key(channel) {
         InstallChoiceList(
             entries = versions,
@@ -297,52 +364,84 @@ private fun GameVersionPicker(state: VersionInstallUiState, vm: VersionInstallVi
 
 @Composable
 private fun LoaderPicker(state: VersionInstallUiState, vm: VersionInstallViewModel) {
+    val colors = AnmicanTheme.colors
     val loader = state.loader
     val enabled = !state.versionBusy && state.installTarget != null
     var choosing by rememberSaveable { mutableStateOf(false) }
     if (loader == null || choosing) {
-        LazyColumn(Modifier.fillMaxWidth()) {
+        LazyColumn(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             items(listOf(null) + ModLoaders.adapters) { option ->
                 val selected = loader == option
-                Surface(
-                    selected = selected,
-                    enabled = enabled,
-                    onClick = {
-                        vm.selectLoader(option)
-                        choosing = false
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                val bg by animateColorAsState(
+                    if (selected) colors.surfaceSelected else Color.Transparent,
+                    tween(140),
+                    label = "loaderRowBg",
+                )
+                val src = remember(option?.id) { MutableInteractionSource() }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .tactilePress(src, weight = PressWeight.Card, enabled = enabled)
+                        .clip(AnmicanShapes.Small)
+                        .background(bg)
+                        .clickable(
+                            interactionSource = src,
+                            indication = LocalIndication.current,
+                            enabled = enabled,
+                        ) {
+                            vm.selectLoader(option)
+                            choosing = false
+                        }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        VersionIcon(option?.displayName, 24.dp)
-                        Text(option?.displayName ?: stringResource(R.string.vanilla), Modifier.weight(1f))
-                        if (selected) Icon(painterResource(R.drawable.ic_check), null)
-                    }
+                    VersionIcon(option?.displayName, 24.dp)
+                    Text(
+                        option?.displayName ?: stringResource(R.string.vanilla),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (selected) colors.accent else colors.textPrimary,
+                    )
+                    RadioButton(selected = selected, onClick = null, enabled = enabled)
                 }
             }
         }
     } else {
-        Surface(
-            onClick = { choosing = true },
-            enabled = enabled,
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
+        val src = remember { MutableInteractionSource() }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .tactilePress(src, weight = PressWeight.Medium, enabled = enabled)
+                .clip(AnmicanShapes.Small)
+                .background(colors.accentSoft)
+                .clickable(
+                    interactionSource = src,
+                    indication = LocalIndication.current,
+                    enabled = enabled,
+                ) { choosing = true }
+                .heightIn(min = 42.dp)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                VersionIcon(loader.displayName, 20.dp)
-                Text(loader.displayName, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                Icon(painterResource(R.drawable.ic_down), null)
-            }
+            VersionIcon(loader.displayName, 20.dp)
+            Text(
+                loader.displayName,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onAccentSoft,
+            )
+            Icon(
+                painterResource(R.drawable.ic_down),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = colors.onAccentSoft,
+            )
         }
         key(state.installTarget?.id, loader.id) { LoaderBuildPicker(state, vm) }
     }
@@ -357,32 +456,52 @@ private fun <T> InstallChoiceList(
     detail: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
+    val colors = AnmicanTheme.colors
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = entries.indexOf(selected).coerceAtLeast(0))
-    LazyColumn(Modifier.fillMaxWidth(), state = listState) {
+    LazyColumn(
+        Modifier.fillMaxWidth(),
+        state = listState,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
         items(entries) { entry ->
             val checked = selected == entry
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (checked) MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerLow,
+            val bg by animateColorAsState(
+                if (checked) colors.surfaceSelected else Color.Transparent,
+                tween(140),
+                label = "choiceBg",
+            )
+            val src = remember(entry) { MutableInteractionSource() }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .tactilePress(src, weight = PressWeight.Card, enabled = enabled)
+                    .clip(AnmicanShapes.Small)
+                    .background(bg)
+                    .selectable(
+                        selected = checked,
+                        interactionSource = src,
+                        indication = LocalIndication.current,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                    ) { onSelect(entry) }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .selectable(checked, enabled = enabled, role = Role.RadioButton) { onSelect(entry) }
-                        .heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    RadioButton(selected = checked, onClick = null, enabled = enabled)
-                    Column(Modifier.weight(1f)) {
-                        Text(label(entry), style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            detail(entry),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        label(entry),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (checked) colors.accent else colors.textPrimary,
+                    )
+                    Text(
+                        detail(entry),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
                 }
+                RadioButton(selected = checked, onClick = null, enabled = enabled)
             }
         }
     }
@@ -390,24 +509,34 @@ private fun <T> InstallChoiceList(
 
 @Composable
 private fun LoaderBuildPicker(state: VersionInstallUiState, vm: VersionInstallViewModel) {
+    val colors = AnmicanTheme.colors
     when (val catalogue = state.loaderCatalogue) {
         LoaderCatalogue.Loading -> {
-            Text(stringResource(R.string.loading_versions, state.loader?.displayName.orEmpty()))
+            Text(
+                stringResource(R.string.loading_versions, state.loader?.displayName.orEmpty()),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-
         is LoaderCatalogue.Failed -> Column(Modifier.verticalScroll(rememberScrollState())) {
             Text(
                 stringResource(R.string.failed_to_load_versions, state.loader?.displayName.orEmpty(), catalogue.message),
-                color = MaterialTheme.colorScheme.error
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.danger,
             )
-            TextButton(onClick = vm::refreshLoader, enabled = !state.versionBusy) { Text(stringResource(R.string.retry)) }
+            AnmicanTextButton(onClick = vm::refreshLoader, enabled = !state.versionBusy) {
+                Text(stringResource(R.string.retry))
+            }
         }
-
         is LoaderCatalogue.Available -> if (catalogue.builds.isEmpty()) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.no_loader_for_this_minecraft_version, state.loader?.displayName.orEmpty()))
-                TextButton(onClick = vm::refreshLoader, enabled = !state.versionBusy) {
+                Text(
+                    stringResource(R.string.no_loader_for_this_minecraft_version, state.loader?.displayName.orEmpty()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                AnmicanTextButton(onClick = vm::refreshLoader, enabled = !state.versionBusy) {
                     Text(stringResource(R.string.refresh_loaders))
                 }
             }
@@ -421,7 +550,6 @@ private fun LoaderBuildPicker(state: VersionInstallUiState, vm: VersionInstallVi
                 onSelect = vm::selectLoaderBuild,
             )
         }
-
         null -> Unit
     }
 }

@@ -6,23 +6,32 @@
 
 package org.anmican.launcher.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,14 +42,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,8 +55,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,10 +68,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
@@ -73,24 +82,35 @@ import kotlinx.coroutines.launch
 import org.anmican.launcher.R
 import org.anmican.launcher.tasks.TaskSnapshot
 import org.anmican.launcher.tasks.TaskState
+import org.anmican.launcher.ui.components.PressWeight
+import org.anmican.launcher.ui.components.tactilePress
+import org.anmican.launcher.ui.home.HomeRoute
+import org.anmican.launcher.ui.settings.SettingsRoute
 import org.anmican.launcher.ui.tasks.TaskFlightController
 import org.anmican.launcher.ui.tasks.TaskFlightOverlay
-import org.anmican.launcher.ui.theme.success
+import org.anmican.launcher.ui.theme.AnmicanTheme
 import org.anmican.launcher.utils.ScreenEdges
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import org.anmican.launcher.ui.components.SquircleShape
 
+/**
+ * 启动器无常驻一级导航栏：首页为根路由，点封面进入版本库，
+ * 后台任务与全局设置统一由右上角双按钮进入。
+ */
 @Composable
 internal fun LauncherScaffold(
     windowInsets: android.view.WindowInsets?,
-    page: LauncherPages,
+    destination: Destination,
     tasks: List<TaskSnapshot>,
-    title: String,
     taskFlight: TaskFlightController? = null,
     taskContent: @Composable (Dp) -> Unit,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val navigator = LocalNavigator.current
     val showTasks = navigator.showTasks
     val density = LocalDensity.current
+    val colors = AnmicanTheme.colors
     val taskTitle = stringResource(R.string.background_tasks)
     val edgePadding = with(density) {
         ScreenEdges.launcherPaddingPx(
@@ -107,55 +127,73 @@ internal fun LauncherScaffold(
             bottom = edgePadding.bottom.toDp(),
         )
     }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .onSizeChanged { taskFlight?.updateRootSize(it) }
+            .onSizeChanged { taskFlight?.updateRootSize(it) },
     ) {
         val rightInsetDp = with(density) { edgePadding.right.toDp() }
         val topInsetDp = with(density) { edgePadding.top.toDp() }
         val bottomInsetDp = with(density) { edgePadding.bottom.toDp() }
+        val sheetRightDp = rightInsetDp.coerceAtLeast(10.dp)
+        val sheetTopDp = topInsetDp.coerceAtLeast(10.dp)
+        val sheetBottomDp = bottomInsetDp.coerceAtLeast(10.dp)
         val maxSheetWidth = (maxWidth - 48.dp).coerceAtLeast(240.dp)
-        val maxTaskContentWidth = (maxSheetWidth - 24.dp - rightInsetDp).coerceAtLeast(200.dp)
-        val pulseScale = remember { androidx.compose.animation.core.Animatable(1f) }
+        val maxTaskContentWidth = (maxSheetWidth - 28.dp - sheetRightDp).coerceAtLeast(200.dp)
+
+        val pulseScale = remember { Animatable(1f) }
         val arrivalPulse = taskFlight?.arrivalPulse ?: 0
         LaunchedEffect(arrivalPulse) {
             if (arrivalPulse > 0) {
                 pulseScale.snapTo(1f)
-                pulseScale.animateTo(1.22f, tween(90))
-                pulseScale.animateTo(1f, tween(180))
+                pulseScale.animateTo(1.18f, spring(dampingRatio = 0.5f, stiffness = 900f))
+                pulseScale.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 500f))
             }
         }
+
         val context = LocalContext.current
         val guide = remember { LauncherGuide() }
-        BoxWithConstraints(
+        val activeTasks = remember(tasks) { tasks.filterNot { it.finished } }
+        val runningTask = activeTasks.firstOrNull {
+            it.state is TaskState.Running || it.state is TaskState.Cancelling
+        }
+        val runningFraction = when (val s = runningTask?.state) {
+            is TaskState.Running -> s.fraction
+            is TaskState.Cancelling -> s.fraction
+            else -> null
+        }
+        val taskReservedWidth = if (runningTask != null && runningFraction != null) 132.dp else 90.dp
+        val inSettings = destination is SettingsRoute
+        val isHome = destination == HomeRoute.Overview
+
+        Box(
             Modifier
                 .fillMaxSize()
                 .then(margins)
-                .then(if (showTasks) Modifier.clearAndSetSemantics {} else Modifier)) {
-            CompositionLocalProvider(LocalMenuWidth provides 112.dp, LocalGuide provides guide) {
-                Box(Modifier.fillMaxSize()) { content() }
+                .then(if (showTasks) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
+            CompositionLocalProvider(
+                LocalMenuWidth provides taskReservedWidth,
+                LocalGuide provides guide,
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    content()
+                }
             }
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .height(44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (navigator.canGoBack) IconButton(onClick = navigator::back) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                }
-                Box(Modifier.weight(1f)) {
-                    if (title.isNotEmpty()) Crossfade(title, label = "page title") {
-                        Text(
-                            it, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                FloatingControl(
+                TaskDockButton(
                     label = taskTitle,
-                    click = {
+                    tasks = tasks,
+                    runningFraction = runningFraction,
+                    hasActive = activeTasks.isNotEmpty(),
+                    onClick = {
                         guide.complete(context, GuideTip.DOWNLOAD)
                         navigator.openTasks()
                     },
@@ -169,24 +207,21 @@ internal fun LauncherScaffold(
                             scaleX = pulseScale.value
                             scaleY = pulseScale.value
                         },
-                ) { TaskStatusIcon(tasks) }
-                Spacer(Modifier.width(8.dp))
-                val inSettings = page == LauncherPages.SETTINGS
-                FloatingControl(
-                    label = stringResource(if (inSettings) R.string.back else R.string.settings),
-                    selected = inSettings,
-                    click = {
+                )
+                SettingsDockButton(
+                    inSettings = inSettings,
+                    onClick = {
                         if (inSettings) navigator.back()
-                        else navigator.selectPrimaryPage(LauncherPages.SETTINGS)
+                        else navigator.openSettings()
                     },
-                ) {
-                    Icon(painterResource(R.drawable.ic_settings), null)
-                }
+                )
             }
         }
+
         if (!showTasks && LocalSceneInteractive.current) {
-            GuideOverlay(guide, tasks, page)
+            GuideOverlay(guide, tasks, isHome)
         }
+
         var dragPx by remember { mutableFloatStateOf(0f) }
         var drawerWidth by remember { mutableIntStateOf(1) }
         var rebound by remember { mutableStateOf<Job?>(null) }
@@ -194,31 +229,49 @@ internal fun LauncherScaffold(
             rebound?.cancel()
             if (showTasks) dragPx = 0f
         }
-        AnimatedVisibility(showTasks, enter = fadeIn(), exit = fadeOut()) {
+
+        AnimatedVisibility(
+            visible = showTasks,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(160)),
+        ) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         alpha = (1f - dragPx / drawerWidth).coerceIn(0f, 1f)
                     }
-                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .4f))
+                    .background(colors.scrim)
                     .clickable(
                         interactionSource = null,
                         indication = null,
-                        onClickLabel = stringResource(R.string.dismiss_task)
-                    ) {
-                        navigator.closeTasks()
-                    })
+                        onClickLabel = stringResource(R.string.dismiss_task),
+                    ) { navigator.closeTasks() },
+            )
         }
+
         AnimatedVisibility(
-            showTasks,
-            Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight),
-            enter = slideInHorizontally { it },
-            exit = slideOutHorizontally { it }) {
+            visible = showTasks,
+            modifier = Modifier.align(AbsoluteAlignment.CenterRight),
+            enter = slideInHorizontally(spring(dampingRatio = 0.84f, stiffness = 460f)) { (it * 0.85f).toInt() } +
+                scaleIn(
+                    initialScale = 0.94f,
+                    transformOrigin = TransformOrigin(1f, 0.08f),
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 460f),
+                ) + fadeIn(tween(160)),
+            exit = slideOutHorizontally(tween(180)) { (it * 0.9f).toInt() } +
+                scaleOut(
+                    targetScale = 0.96f,
+                    transformOrigin = TransformOrigin(1f, 0.08f),
+                    animationSpec = tween(160),
+                ) + fadeOut(tween(140)),
+        ) {
             val scope = rememberCoroutineScope()
-            Surface(
+            val sheetShape = SquircleShape(24.dp)
+            Box(
                 Modifier
                     .fillMaxHeight()
+                    .padding(top = sheetTopDp, bottom = sheetBottomDp, end = sheetRightDp)
                     .widthIn(max = maxSheetWidth)
                     .onSizeChanged { drawerWidth = it.width.coerceAtLeast(1) }
                     .graphicsLayer { translationX = dragPx }
@@ -235,50 +288,44 @@ internal fun LauncherScaffold(
                             } else {
                                 rebound = scope.launch {
                                     animate(
-                                        dragPx,
-                                        0f,
-                                        animationSpec = tween(180)
+                                        initialValue = dragPx,
+                                        targetValue = 0f,
+                                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f),
                                     ) { value, _ -> dragPx = value }
                                 }
                             }
-                        }
+                        },
                     )
+                    .clip(sheetShape)
+                    .background(colors.surface, sheetShape)
+                    .border(0.75.dp, colors.borderStrong, sheetShape)
                     .semantics { paneTitle = taskTitle },
-                shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
-                tonalElevation = 2.dp,
-                shadowElevation = 8.dp,
             ) {
-                Row(
-                    Modifier
-                        .fillMaxHeight()
-                        .padding(top = topInsetDp, bottom = bottomInsetDp, end = rightInsetDp),
-                ) {
+                Row(Modifier.fillMaxHeight()) {
                     Box(
                         Modifier
-                            .width(20.dp)
+                            .width(18.dp)
                             .fillMaxHeight(),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
                             Modifier
-                                .width(4.dp)
+                                .width(3.5.dp)
                                 .height(36.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                                    CircleShape,
-                                )
+                                .background(colors.borderStrong, CircleShape),
                         )
                     }
                     Box(
                         Modifier
                             .fillMaxHeight()
-                            .padding(top = 8.dp, bottom = 8.dp, end = 4.dp),
+                            .padding(top = 12.dp, bottom = 12.dp, end = 12.dp),
                     ) {
                         taskContent(maxTaskContentWidth)
                     }
                 }
             }
         }
+
         if (taskFlight != null) {
             TaskFlightOverlay(taskFlight)
         }
@@ -286,22 +333,112 @@ internal fun LauncherScaffold(
 }
 
 @Composable
-private fun FloatingControl(
-    label: String,
-    click: () -> Unit,
+private fun SettingsDockButton(
+    inSettings: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    selected: Boolean = false,
-    icon: @Composable () -> Unit,
 ) {
-    Surface(
-        onClick = click,
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+    val colors = AnmicanTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = SquircleShape(12.dp)
+    val bg by animateColorAsState(
+        if (inSettings) colors.accentSoft else colors.surface,
+        label = "settingsDockBg",
+    )
+    val border by animateColorAsState(
+        if (inSettings) colors.accent.copy(alpha = 0.25f) else colors.border,
+        label = "settingsDockBorder",
+    )
+    val tint by animateColorAsState(
+        if (inSettings) colors.accent else colors.textSecondary,
+        label = "settingsDockTint",
+    )
+    val label = stringResource(if (inSettings) R.string.back else R.string.settings)
+
+    Box(
         modifier = modifier
-            .size(48.dp)
-            .semantics { contentDescription = label }) {
-        Box(contentAlignment = Alignment.Center) { icon() }
+            .tactilePress(interactionSource, weight = PressWeight.Light)
+            .size(36.dp)
+            .clip(shape)
+            .background(bg, shape)
+            .border(0.75.dp, border, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_settings),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = tint,
+        )
+    }
+}
+
+@Composable
+private fun TaskDockButton(
+    label: String,
+    tasks: List<TaskSnapshot>,
+    runningFraction: Float?,
+    hasActive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AnmicanTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = SquircleShape(12.dp)
+    val bg by animateColorAsState(
+        if (hasActive) colors.accentSoft else colors.surface,
+        label = "taskDockBg",
+    )
+    val border by animateColorAsState(
+        if (hasActive) colors.accent.copy(alpha = 0.25f) else colors.border,
+        label = "taskDockBorder",
+    )
+
+    Row(
+        modifier = modifier
+            .tactilePress(interactionSource, weight = PressWeight.Light)
+            .clip(shape)
+            .background(bg, shape)
+            .border(0.75.dp, border, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
+            .height(36.dp)
+            .padding(horizontal = if (runningFraction != null) 10.dp else 0.dp)
+            .widthIn(min = 36.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        TaskStatusIcon(tasks)
+        AnimatedContent(
+            targetState = runningFraction?.let { "${(it * 100).toInt()}%" },
+            transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
+            label = "taskDockPct",
+        ) { pct ->
+            if (pct != null) {
+                Text(
+                    pct,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onAccentSoft,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -310,37 +447,65 @@ internal fun dismissTasks(fraction: Float, velocityDp: Float): Boolean =
 
 @Composable
 internal fun TaskStatusIcon(tasks: List<TaskSnapshot>) {
+    val colors = AnmicanTheme.colors
     val active = tasks.filterNot { it.finished }
     val running = active.filter { it.state is TaskState.Running || it.state is TaskState.Cancelling }
     val count = active.size.takeIf { it > 0 } ?: tasks.size
-    BadgedBox(badge = { if (count > 1) Badge { Text(count.toString()) } }) {
-        val failed = tasks.any { it.state is TaskState.Failed }
+    val failed = tasks.any { it.state is TaskState.Failed }
+
+    Box(contentAlignment = Alignment.Center) {
         if (running.isNotEmpty()) {
             val fraction = when (val state = running.singleOrNull()?.state) {
                 is TaskState.Running -> state.fraction
                 is TaskState.Cancelling -> state.fraction
                 else -> null
             }
-            if (fraction != null) CircularProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.size(24.dp),
-                strokeWidth = 2.dp
+            CircularProgressIndicator(
+                progress = fraction,
+                size = 18.dp,
+                strokeWidth = 2.2.dp,
+                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                    foregroundColor = colors.accent,
+                    backgroundColor = colors.accent.copy(alpha = 0.22f),
+                ),
             )
-            else CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-        } else if (active.isNotEmpty()) Icon(
-            painterResource(R.drawable.ic_list_alt),
-            stringResource(R.string.tasks_need_attention)
-        ) else if (failed) Icon(
-            painterResource(R.drawable.ic_warning),
-            stringResource(R.string.task_failed),
-            tint = MaterialTheme.colorScheme.error
-        )
-        else if (tasks.any { it.state is TaskState.Succeeded })
+        } else if (active.isNotEmpty()) {
+            Icon(
+                painterResource(R.drawable.ic_list_alt),
+                stringResource(R.string.tasks_need_attention),
+                modifier = Modifier.size(18.dp),
+                tint = colors.accent,
+            )
+        } else if (failed) {
+            Icon(
+                painterResource(R.drawable.ic_warning),
+                stringResource(R.string.task_failed),
+                modifier = Modifier.size(18.dp),
+                tint = colors.danger,
+            )
+        } else if (tasks.any { it.state is TaskState.Succeeded }) {
             Icon(
                 painterResource(R.drawable.ic_check),
                 stringResource(R.string.task_complete),
-                tint = MaterialTheme.colorScheme.success
+                modifier = Modifier.size(18.dp),
+                tint = colors.success,
             )
-        else Icon(painterResource(R.drawable.ic_list_alt), contentDescription = null)
+        } else {
+            Icon(
+                painterResource(R.drawable.ic_list_alt),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = colors.textSecondary,
+            )
+        }
+        if (count > 1 && running.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (failed) colors.danger else colors.accent),
+            )
+        }
     }
 }
