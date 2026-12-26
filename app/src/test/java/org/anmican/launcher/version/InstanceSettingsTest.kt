@@ -57,6 +57,14 @@ class InstanceSettingsTest : StringResourceTest() {
         }
     }
 
+    @Test fun controlifyIsOptInForEachVersion() {
+        val defaults = GameSettingsData()
+        val local = InstanceGameSettingsData(controlifySupport = true)
+        assertTrue(GameSettings.resolve(local, defaults).controlifySupport)
+        assertFalse(GameSettings.resolve(InstanceGameSettingsData(), defaults).controlifySupport)
+        assertFalse(defaults.controlifySupport)
+    }
+
     @Test fun resolvingDoesNotModifyEitherInput() {
         val game = GameSettingsData(memory = MemoryPolicy.Fixed(4096),
             autoShowKeyboard = true, sidePaddingPx = 80)

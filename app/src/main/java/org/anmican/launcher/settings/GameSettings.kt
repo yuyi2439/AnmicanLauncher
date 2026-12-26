@@ -30,6 +30,7 @@ internal class GameSettings(instance: InstanceSettings) {
             memory = overrides.memory ?: defaults.memory,
             garbageCollector = overrides.garbageCollector ?: defaults.garbageCollector,
             preTouch = overrides.preTouch ?: defaults.preTouch,
+            controlifySupport = overrides.controlifySupport,
         )
     }
 }

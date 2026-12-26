@@ -8,6 +8,7 @@ package org.anmican.launcher.game
 
 import android.content.Context
 import android.os.Process
+import android.system.Os
 import android.util.Log
 import java.nio.file.Files
 import java.nio.file.Path
@@ -141,6 +142,9 @@ internal class GameSession(
                 it.startsWith("-Xms") || it.startsWith("-Xmx")
         }.forEach { Log.i(TAG, "[launch] $it") }
 
+        if (gameSettings.controlifySupport) {
+            Os.setenv("POJAV_NATIVEDIR", "", true)
+        }
         val exitCode = JvmLauncher.launch(jre, JvmLaunchRequest(
             workingDirectory = Path.of(plan.workingDir),
             temporaryDirectory = tmpDir,

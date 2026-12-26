@@ -21,6 +21,7 @@ data class GameSettingsData(
     val sidePaddingPx: Int? = null,
     val autoShowKeyboard: Boolean = false,
     val renderScale: Float = DisplayTuning.DEFAULT_RENDER_SCALE,
+    val controlifySupport: Boolean = false,
 ) : Parcelable
 
 /** Display resolution scaling bounds; stored values are clamped on use. */
@@ -43,6 +44,7 @@ data class InstanceGameSettingsData(
     val garbageCollector: GarbageCollector? = null,
     val preTouch: PreTouchPolicy? = null,
     val customJvmArgs: String? = null,
+    val controlifySupport: Boolean = false,
 )
 
 @Serializable

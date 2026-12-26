@@ -725,6 +725,12 @@ internal fun InstanceSettingsPanel(
             onInfo = { showTouchPassthroughInfo = true },
         )
         InstanceSwitch(
+            label = stringResource(R.string.controlify_support),
+            checked = options?.game?.controlifySupport,
+            enabled = enabled,
+            onChange = { next -> save { it.copy(game = it.game.copy(controlifySupport = next)) } },
+        )
+        InstanceSwitch(
             label = stringResource(R.string.game_bridge),
             checked = options?.gameBridgeEnabled,
             enabled = enabled,
